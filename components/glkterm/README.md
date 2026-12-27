@@ -13,6 +13,8 @@ https://github.com/erkyrath/glkterm, with five changes. Each is marked with
   the name of the port is filled in.
 - `gtfref.c`: a mistake is corrected that made a save and its restore
   disagree about the file name when the name was typed without a suffix.
+  `glkterm_set_save_folder()` (see `include/glkterm_run.h`) names the folder
+  for the files the player saves, instead of the folder of the game file.
   And on a screen narrower than 60 columns the question for a file
   name is short ("Save as:", "Load:"), so that there is room to type.
 - `gtmessin.c`: a file name that is longer than the room on the line scrolls

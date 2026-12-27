@@ -25,4 +25,6 @@ __pycache__/
 
 # Story files. Kept out of the repository until their terms of
 # distribution have been checked.
-assets/*.z5
+assets/*.z[1-8]
+assets/*.zblorb
+assets/*.zlb

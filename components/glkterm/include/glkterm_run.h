@@ -20,6 +20,11 @@ extern "C" {
 // the firmware.
 void glkterm_run(int argument_count, char **arguments);
 
+// Call before glkterm_run() to name the folder in which the files the
+// player saves are kept. Without it, or with NULL, they are kept next to
+// the game file. A path of 200 characters or more is ignored.
+void glkterm_set_save_folder(const char *path);
+
 // Call before glkterm_run() to show the text that is printed before the
 // first input without stopping after each page: the screen then starts at
 // the end of that text. Meant for resuming a story, when that text is a

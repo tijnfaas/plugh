@@ -3,6 +3,8 @@
 #include "glkterm_run.h"
 
 #include <setjmp.h>
+#include <stddef.h>
+#include <string.h>
 
 // GlkTerm's own main(), renamed by the build (see CMakeLists.txt).
 int glkterm_main(int argc, char *argv[]);
@@ -11,6 +13,24 @@ static jmp_buf s_return_point;
 
 // Read and cleared by GlkTerm's event loop (src/gtevent.c).
 int glkterm_skip_paging_once;
+
+// Read by GlkTerm when the Glk program names its game file (src/gtfref.c).
+// NULL means: save next to the game file.
+char *glkterm_save_folder;
+
+// Room for the path of the save folder, including the closing zero.
+#define SAVE_FOLDER_BYTES 200
+static char s_save_folder[SAVE_FOLDER_BYTES];
+
+void glkterm_set_save_folder(const char *path)
+{
+    if (path == NULL || strlen(path) >= sizeof(s_save_folder)) {
+        glkterm_save_folder = NULL;
+        return;
+    }
+    strcpy(s_save_folder, path);
+    glkterm_save_folder = s_save_folder;
+}
 
 void glkterm_skip_first_page_breaks(void)
 {

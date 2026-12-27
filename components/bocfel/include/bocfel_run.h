@@ -16,9 +16,13 @@ extern "C" {
 // file exists at the start, the story continues from it and the recent text
 // is shown again. Pass NULL to play without this.
 //
+// `save_folder` names an existing folder in which the files the player
+// saves are kept. Pass NULL to keep them next to the story file.
+//
 // Call this at most once per start of the firmware: the interpreter keeps
 // its state in global variables and cannot be started a second time.
-void bocfel_run(const char *story_path, const char *autosave_path);
+void bocfel_run(const char *story_path, const char *autosave_path,
+                const char *save_folder);
 
 #ifdef __cplusplus
 }

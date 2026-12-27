@@ -6,22 +6,22 @@
 //
 //   - At start it records itself (app1) in otadata, so that a software
 //     restart of this firmware comes back here.
-//   - It copies the built-in story, Adventure, to the SD card when it is not
-//     there yet, and plays it with the Bocfel interpreter.
-//   - The state of the story is saved every time it waits for input. After
+//   - It copies the built-in stories to the SD card when they are not
+//     there yet. The library lists the stories on the card; the Bocfel
+//     interpreter plays the chosen one.
+//   - The state of a story is saved every time it waits for input. After
 //     switching off, or a visit to MeshCore, play continues where it stopped.
+//   - The Home key leaves the story for the library.
 //   - The Chat key hands over to MeshCore (app0), which then runs until the
 //     device is switched off and on again.
 //
 // Text typed on the USB serial port (115200 baud) counts as keyboard input.
 // Diagnostic messages are printed there.
 
-#include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #include "driver/uart.h"
 #include "esp_err.h"
@@ -33,32 +33,21 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "bocfel_run.h"
+#include "curses.h"
 #include "m9_board.h"
 #include "m9_display.h"
 #include "m9_input.h"
 #include "m9_keyboard.h"
 #include "m9_sdcard.h"
 #include "m9_textscreen.h"
+#include "session.h"
+#include "stories.h"
 
 #define SERIAL_UART             UART_NUM_0
 #define SERIAL_RX_BUFFER        256
 
-// Folders on the SD card that belong to this firmware.
-#define PLUGH_FOLDER            M9_SDCARD_MOUNT_POINT "/plugh"
-#define GAMES_FOLDER            PLUGH_FOLDER "/games"
-#define SAVES_FOLDER            PLUGH_FOLDER "/saves"
-
-// The story that is built into the firmware.
-#define BUILTIN_STORY_PATH      GAMES_FOLDER "/Advent.z5"
-extern const uint8_t builtin_story_start[] asm("_binary_Advent_z5_start");
-extern const uint8_t builtin_story_end[]   asm("_binary_Advent_z5_end");
-
-// Where the interpreter keeps the state of the built-in story between
-// sessions, so that play continues where it stopped.
-#define BUILTIN_AUTOSAVE_PATH   SAVES_FOLDER "/Advent.z5.autosave"
-
-// The interpreter runs in its own task, with a stack sized for it.
+// The library and the interpreter run in their own task, with a stack
+// sized for the interpreter.
 #define STORY_TASK_STACK_BYTES  (64 * 1024)
 #define STORY_TASK_PRIORITY     5
 
@@ -217,49 +206,6 @@ static void start_screen(void)
     s_screen_ready = true;
 }
 
-// --- The built-in story ----------------------------------------------------
-
-static bool make_folder(const char *path)
-{
-    if (mkdir(path, 0775) == 0 || errno == EEXIST) {
-        return true;
-    }
-    printf("Could not create %s: %s\n", path, strerror(errno));
-    return false;
-}
-
-// True when the story on the SD card has the size of the built-in one.
-static bool builtin_story_is_on_card(size_t expected_size)
-{
-    struct stat info;
-    return stat(BUILTIN_STORY_PATH, &info) == 0 && (size_t)info.st_size == expected_size;
-}
-
-// Makes sure the built-in story is on the SD card. Returns true on success.
-static bool install_builtin_story(void)
-{
-    size_t size = (size_t)(builtin_story_end - builtin_story_start);
-
-    if (!make_folder(PLUGH_FOLDER) || !make_folder(GAMES_FOLDER) || !make_folder(SAVES_FOLDER)) {
-        return false;
-    }
-    if (builtin_story_is_on_card(size)) {
-        return true;
-    }
-
-    FILE *file = fopen(BUILTIN_STORY_PATH, "wb");
-    if (file == NULL) {
-        printf("Could not create %s: %s\n", BUILTIN_STORY_PATH, strerror(errno));
-        return false;
-    }
-    bool written = fwrite(builtin_story_start, 1, size, file) == size;
-    written = (fclose(file) == 0) && written;
-    if (!written) {
-        printf("Could not write %s\n", BUILTIN_STORY_PATH);
-    }
-    return written;
-}
-
 // --- Playing ---------------------------------------------------------------
 
 // Keys the text screen does not use for typing arrive here.
@@ -268,18 +214,30 @@ static void handle_special_key(uint8_t code)
     if (code == M9_KEY_CHAT) {
         hand_over_to_meshcore();
     }
+    if (code == M9_KEY_HOME && session_is_playing()) {
+        // The state of the story was saved when it started waiting for
+        // this key. The restart ends in the library.
+        session_leave_story();
+        esp_restart();
+    }
 }
 
-// The task the interpreter runs in. When the story ends, the firmware
-// restarts: the interpreter cannot be started twice.
+// The task the library and the interpreter run in.
 static void story_task(void *unused)
 {
     (void)unused;
 
-    bocfel_run(BUILTIN_STORY_PATH, BUILTIN_AUTOSAVE_PATH);
+    if (session_run()) {
+        // The interpreter cannot be started twice: restart to play again.
+        printf("The story has ended. Restarting.\n");
+        esp_restart();
+    }
 
-    printf("The story has ended. Restarting.\n");
-    esp_restart();
+    // There is nothing to play. Keep reading the keyboard, so that the
+    // Chat key still works.
+    while (true) {
+        getch();
+    }
 }
 
 void app_main(void)
@@ -309,10 +267,10 @@ void app_main(void)
         report("so there is nothing to play.");
         return;
     }
-    if (!install_builtin_story()) {
+    if (!stories_prepare()) {
         report("PLUGH");
         report("");
-        report("Could not put the built-in story");
+        report("Could not put the built-in stories");
         report("on the SD card.");
         return;
     }

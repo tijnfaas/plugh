@@ -20,8 +20,11 @@ std::optional<std::string> zterp_os_autosave_name()
     return s_autosave_path;
 }
 
-extern "C" void bocfel_run(const char *story_path, const char *autosave_path)
+extern "C" void bocfel_run(const char *story_path, const char *autosave_path,
+                           const char *save_folder)
 {
+    glkterm_set_save_folder(save_folder);
+
     if (autosave_path != nullptr) {
         s_autosave_path = autosave_path;
         options.autosave = true;

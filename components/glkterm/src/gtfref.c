@@ -23,6 +23,8 @@ static fileref_t *gli_filereflist = NULL;
 
 #define BUFLEN (256)
 
+extern char *glkterm_save_folder; /* PLUGH: defined in glkterm_run.c */
+
 static char workingdir[BUFLEN] = ".";
 static char lastsavename[BUFLEN] = "game.glksave";
 static char lastscriptname[BUFLEN] = "script.txt";
@@ -411,6 +413,14 @@ void glkunix_set_base_file(char *filename)
     else {
         /* No slash, just a filename. */
         ix = 0;
+    }
+
+    /* PLUGH: the caller of glkterm_run() can name the folder for the files
+        the player saves (see glkterm_run.h), instead of the folder of the
+        game file. */
+    if (glkterm_save_folder) {
+        strncpy(workingdir, glkterm_save_folder, BUFLEN-1);
+        workingdir[BUFLEN-1] = '\0';
     }
 
     strcpy(lastsavename, filename+ix);

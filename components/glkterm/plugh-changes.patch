@@ -29,7 +29,16 @@
      SIGWINCH signal whenever the window size changes. If this
 --- a/gtfref.c
 +++ b/gtfref.c
-@@ -239,6 +239,14 @@
+@@ -23,6 +23,8 @@
+ 
+ #define BUFLEN (256)
+ 
++extern char *glkterm_save_folder; /* PLUGH: defined in glkterm_run.c */
++
+ static char workingdir[BUFLEN] = ".";
+ static char lastsavename[BUFLEN] = "game.glksave";
+ static char lastscriptname[BUFLEN] = "script.txt";
+@@ -239,6 +241,14 @@
      
      sprintf(prbuf, "%s %s: ", prompt, prompt2);
      
@@ -44,7 +53,7 @@
      if (pref_prompt_defaults) {
          strcpy(buf, lastbuf);
          val = strlen(buf);
-@@ -279,8 +287,11 @@
+@@ -279,8 +289,11 @@
      /* If there is no dot-suffix, add a standard one. */
      val = strlen(newbuf);
      gotdot = FALSE;
@@ -58,6 +67,21 @@
              gotdot = TRUE;
              break;
          }
+@@ -402,6 +415,14 @@
+         ix = 0;
+     }
+ 
++    /* PLUGH: the caller of glkterm_run() can name the folder for the files
++        the player saves (see glkterm_run.h), instead of the folder of the
++        game file. */
++    if (glkterm_save_folder) {
++        strncpy(workingdir, glkterm_save_folder, BUFLEN-1);
++        workingdir[BUFLEN-1] = '\0';
++    }
++
+     strcpy(lastsavename, filename+ix);
+     for (ix=strlen(lastsavename)-1; ix >= 0; ix--) 
+         if (lastsavename[ix] == '.') 
 --- a/gtmessin.c
 +++ b/gtmessin.c
 @@ -38,6 +38,7 @@
