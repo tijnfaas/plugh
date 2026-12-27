@@ -16,7 +16,8 @@ set(bocfel_sources
 idf_component_register(SRCS ${bocfel_sources} "bocfel_run.cpp"
                     INCLUDE_DIRS "include"
                     PRIV_INCLUDE_DIRS "src"
-                    PRIV_REQUIRES glkterm)
+                    PRIV_REQUIRES glkterm
+                    LDFRAGMENTS "linker.lf")
 
 # Build Bocfel for Glk, using the Unix flavour of the start-up interface,
 # which is the one GlkTerm provides.

@@ -7,6 +7,7 @@
 #include "bocfel_run.h"
 #include "library.h"
 #include "stories.h"
+#include "wifi.h"
 
 static bool s_playing;
 
@@ -39,6 +40,10 @@ bool session_run(void)
     if (!stories_save_folder(story, save_folder)) {
         printf("Playing %s without a place to save.\n", story);
     }
+
+    // The radio is only on in the library and the settings: playing needs
+    // no network, and the interpreter needs the memory.
+    wifi_stop();
 
     printf("Playing %s\n", story);
     s_playing = true;

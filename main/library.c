@@ -11,14 +11,11 @@
 #include "m9_input.h"
 #include "settings_screen.h"
 #include "stories.h"
+#include "ui.h"
 
 // Layout of the screen, in text rows.
-#define TITLE_ROW           0
 #define FIRST_LIST_ROW      2
 #define ROWS_BELOW_LIST     2       // an empty row and the row with the keys
-
-// Value getch() returns for the Enter key.
-#define KEY_RETURN          0x0D
 
 #define IN_PROGRESS_LABEL   "continue"
 
@@ -27,33 +24,13 @@ static int list_rows(void)
     return LINES - FIRST_LIST_ROW - ROWS_BELOW_LIST;
 }
 
-// Writes `text` from column `column`, cut off at the right edge of the screen.
-static void put_text(int row, int column, const char *text)
-{
-    move(row, column);
-    for (int i = 0; text[i] != '\0' && column + i < COLS; i++) {
-        addch((unsigned char)text[i]);
-    }
-}
-
-// Fills a whole row with spaces in the current looks.
-static void fill_row(int row)
-{
-    move(row, 0);
-    clrtoeol();
-}
-
+// The title bar: the name of the firmware and the number of stories.
 static void draw_title(size_t story_count)
 {
     char count_text[24];
-    snprintf(count_text, sizeof(count_text), "%u %s ", (unsigned)story_count,
+    snprintf(count_text, sizeof(count_text), "%u %s", (unsigned)story_count,
              story_count == 1 ? "story" : "stories");
-
-    attrset(A_REVERSE);
-    fill_row(TITLE_ROW);
-    put_text(TITLE_ROW, 1, "PLUGH");
-    put_text(TITLE_ROW, COLS - (int)strlen(count_text), count_text);
-    attrset(A_NORMAL);
+    ui_draw_title("PLUGH", count_text);
 }
 
 // The name the library shows for a story: its file name without the suffix.
@@ -79,11 +56,11 @@ static void draw_story(int row, const story_t *story, bool selected)
     }
 
     attrset(selected ? A_REVERSE : A_NORMAL);
-    fill_row(row);
-    put_text(row, 1, name);
+    ui_fill_row(row);
+    ui_put_text(row, 1, name);
     if (story->in_progress) {
         attrset(selected ? A_REVERSE : A_DIM);
-        put_text(row, label_column, IN_PROGRESS_LABEL);
+        ui_put_text(row, label_column, IN_PROGRESS_LABEL);
     }
     attrset(A_NORMAL);
 }
@@ -95,7 +72,7 @@ static void draw_list(const story_t *stories, size_t count, size_t first_shown, 
         if (index < count) {
             draw_story(FIRST_LIST_ROW + row, &stories[index], index == selected);
         } else {
-            fill_row(FIRST_LIST_ROW + row);
+            ui_fill_row(FIRST_LIST_ROW + row);
         }
     }
 }
@@ -117,12 +94,10 @@ static void show_no_stories(void)
 {
     clear();
     draw_title(0);
-    put_text(2, 1, "There are no stories on the SD card.");
-    put_text(4, 1, "Story files belong in the folder");
-    put_text(5, 1, "plugh/games on the card.");
-    attrset(A_DIM);
-    put_text(LINES - 1, 1, "Chat: MeshCore");
-    attrset(A_NORMAL);
+    ui_put_text(2, 1, "There are no stories on the SD card.");
+    ui_put_text(4, 1, "Story files belong in the folder");
+    ui_put_text(5, 1, "plugh/games on the card.");
+    ui_draw_hint("Chat: MeshCore");
     curs_set(0);
     refresh();
 }
@@ -132,9 +107,7 @@ static void draw_frame(size_t story_count)
 {
     clear();
     draw_title(story_count);
-    attrset(A_DIM);
-    put_text(LINES - 1, 1, "Enter: play  Map: menu  Chat: MeshCore");
-    attrset(A_NORMAL);
+    ui_draw_hint("Enter: play  Map: menu  Chat: MeshCore");
 }
 
 bool library_choose(char *file_name)
@@ -167,7 +140,7 @@ bool library_choose(char *file_name)
 
         int key = getch();
 
-        if (key == KEY_RETURN) {
+        if (key == UI_KEY_ENTER) {
             break;
         } else if (key == KEY_UP) {
             selected = (selected == 0) ? count - 1 : selected - 1;

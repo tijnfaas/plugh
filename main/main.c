@@ -131,8 +131,9 @@ static void print_status(void)
     }
     printf("  display   %s\n", s_screen_ready ? "on" : "not available");
     printf("  SD card   %s\n", m9_sdcard_is_mounted() ? "mounted" : "not mounted");
-    printf("  memory    %u KB free on the chip, %u KB extra (PSRAM)\n",
+    printf("  memory    %u KB free on the chip (largest piece %u KB), %u KB extra (PSRAM)\n",
            (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+           (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
            (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024));
     printf("  M9 keyboard: Chat key = hand over to MeshCore\n\n");
 }

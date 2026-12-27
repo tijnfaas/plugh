@@ -16,10 +16,20 @@ CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
 
 # The extra 8 MB of working memory inside the ESP32-S3R8 (octal PSRAM).
-# If it cannot be started, the firmware carries on without it.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
-CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+# Allow data that starts out as zeros to live there. The interpreter's
+# tables do (see components/bocfel/linker.lf), which keeps the memory on
+# the chip free for the rest. The firmware cannot start without the PSRAM.
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 
 # Bocfel, the Z-machine interpreter, uses C++ exceptions.
 CONFIG_COMPILER_CXX_EXCEPTIONS=y
+
+# Wi-Fi must stay out of the nvs area of the flash memory, which MeshCore
+# uses for its own settings: the driver stores nothing there, and neither
+# does the radio calibration (it is then done at every start).
+CONFIG_ESP_WIFI_NVS_ENABLED=n
+CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE=n
+# Let Wi-Fi and the network stack use the extra memory (PSRAM).
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y

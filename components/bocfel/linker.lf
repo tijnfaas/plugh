@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Where the linker puts Bocfel's data.
+#
+# Bocfel keeps about 134 KB of tables that start out as zeros (its "bss"),
+# most of it two tables for converting characters. In the memory on the
+# chip that leaves too little for the rest of the firmware, so they go to
+# the extra memory (PSRAM). That needs the option below; it is switched on
+# in sdkconfig.defaults.
+
+[mapping:bocfel]
+archive: libbocfel.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (extram_bss)
+    else:
+        * (default)

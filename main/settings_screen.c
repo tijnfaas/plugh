@@ -10,23 +10,23 @@
 #include "m9_input.h"
 #include "m9_textscreen.h"
 #include "settings.h"
+#include "ui.h"
+#include "wifi.h"
+#include "wifi_screen.h"
 
 // Layout of the screen, in text rows and columns.
-#define TITLE_ROW           0
 #define FIRST_SETTING_ROW   2
 #define NAME_COLUMN         1
 #define VALUE_COLUMN        14
-
-// Value getch() returns for the Enter key.
-#define KEY_RETURN          0x0D
 
 // The settings, in the order they are shown.
 typedef enum {
     SETTING_TEXT_SIZE,
     SETTING_COLOURS,
+    SETTING_WIFI,
 } setting_t;
 
-#define SETTING_COUNT       2
+#define SETTING_COUNT       3
 
 // The names of the values as the screen shows them, in the order of
 // m9_text_size_t and m9_theme_t.
@@ -43,52 +43,35 @@ static const char *const THEME_NAMES[M9_THEME_COUNT] = {
     [M9_THEME_PAPER]    = "Paper",
 };
 
-// Writes `text` from column `column`, cut off at the right edge of the screen.
-static void put_text(int row, int column, const char *text)
+// Draws one setting: its name and its value. A value that is chosen with
+// Left and Right stands between arrows.
+static void draw_setting(setting_t setting, const char *name, const char *value,
+                         bool has_choices, bool selected)
 {
-    move(row, column);
-    for (int i = 0; text[i] != '\0' && column + i < COLS; i++) {
-        addch((unsigned char)text[i]);
-    }
-}
-
-// Fills a whole row with spaces in the current looks.
-static void fill_row(int row)
-{
-    move(row, 0);
-    clrtoeol();
-}
-
-static void draw_setting(setting_t setting, const char *name, const char *value, bool selected)
-{
-    char value_text[32];
-    snprintf(value_text, sizeof(value_text), "< %s >", value);
+    char value_text[40];
+    snprintf(value_text, sizeof(value_text), has_choices ? "< %s >" : "%s", value);
 
     int row = FIRST_SETTING_ROW + (int)setting;
     attrset(selected ? A_REVERSE : A_NORMAL);
-    fill_row(row);
-    put_text(row, NAME_COLUMN, name);
-    put_text(row, VALUE_COLUMN, value_text);
+    ui_fill_row(row);
+    ui_put_text(row, NAME_COLUMN, name);
+    ui_put_text(row, VALUE_COLUMN, value_text);
     attrset(A_NORMAL);
 }
 
 static void draw_screen(setting_t selected)
 {
-    clear();
-
-    attrset(A_REVERSE);
-    fill_row(TITLE_ROW);
-    put_text(TITLE_ROW, 1, "Settings");
-    attrset(A_NORMAL);
+    const char *hint = (selected == SETTING_WIFI)
+        ? "Enter: networks   Map: back"
+        : "Left/Right: change   Enter: back";
+    ui_draw_frame("Settings", "", hint);
 
     draw_setting(SETTING_TEXT_SIZE, "Text size", TEXT_SIZE_NAMES[settings_text_size()],
-                 selected == SETTING_TEXT_SIZE);
+                 true, selected == SETTING_TEXT_SIZE);
     draw_setting(SETTING_COLOURS, "Colours", THEME_NAMES[settings_theme()],
-                 selected == SETTING_COLOURS);
-
-    attrset(A_DIM);
-    put_text(LINES - 1, 1, "Left/Right: change   Enter: back");
-    attrset(A_NORMAL);
+                 true, selected == SETTING_COLOURS);
+    draw_setting(SETTING_WIFI, "Wi-Fi", wifi_is_connected() ? wifi_connected_ssid() : "Off",
+                 false, selected == SETTING_WIFI);
 }
 
 // Makes the text one size larger (`step` +1) or smaller (`step` -1), when
@@ -129,17 +112,21 @@ void settings_screen_show(void)
         draw_screen(selected);
         int key = getch();
 
-        if (key == KEY_RETURN || key == KEY_M9_MAP) {
+        if (key == KEY_M9_MAP) {
             break;
+        } else if (key == UI_KEY_ENTER) {
+            if (selected != SETTING_WIFI) {
+                break;
+            }
+            wifi_screen_show();
         } else if (key == KEY_UP || key == KEY_DOWN) {
-            // With two settings, up and down both go to the other one.
             int step = (key == KEY_DOWN) ? 1 : SETTING_COUNT - 1;
             selected = (setting_t)(((int)selected + step) % SETTING_COUNT);
         } else if (key == KEY_LEFT || key == KEY_RIGHT) {
             int step = (key == KEY_RIGHT) ? +1 : -1;
             if (selected == SETTING_TEXT_SIZE) {
                 change_text_size(step);
-            } else {
+            } else if (selected == SETTING_COLOURS) {
                 change_theme(step);
             }
         }

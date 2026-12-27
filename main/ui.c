@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui.h"
+
+#include <string.h>
+
+#include "curses.h"
+
+void ui_put_text(int row, int column, const char *text)
+{
+    move(row, column);
+    for (int i = 0; text[i] != '\0' && column + i < COLS; i++) {
+        addch((unsigned char)text[i]);
+    }
+}
+
+void ui_fill_row(int row)
+{
+    move(row, 0);
+    clrtoeol();
+}
+
+void ui_draw_title(const char *title, const char *detail)
+{
+    attrset(A_REVERSE);
+    ui_fill_row(UI_TITLE_ROW);
+    ui_put_text(UI_TITLE_ROW, 1, title);
+    // One empty column between the detail and the edge of the screen.
+    int detail_column = COLS - (int)strlen(detail) - 1;
+    if (detail_column > 0) {
+        ui_put_text(UI_TITLE_ROW, detail_column, detail);
+    }
+    attrset(A_NORMAL);
+}
+
+void ui_draw_hint(const char *text)
+{
+    attrset(A_DIM);
+    ui_fill_row(LINES - 1);
+    ui_put_text(LINES - 1, 1, text);
+    attrset(A_NORMAL);
+}
+
+void ui_draw_frame(const char *title, const char *detail, const char *hint)
+{
+    clear();
+    ui_draw_title(title, detail);
+    ui_draw_hint(hint);
+}
