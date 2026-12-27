@@ -32,8 +32,9 @@
 // Value getch() returns for the Enter key.
 #define CHAR_RETURN             0x0D
 
-int LINES = M9_TEXTSCREEN_ROWS;
-int COLS = M9_TEXTSCREEN_COLUMNS;
+// Set by initscr(), from the size of the text screen at that moment.
+int LINES;
+int COLS;
 
 // The window pointers only need to be distinct and not NULL.
 static char s_window_storage[2];
@@ -48,6 +49,7 @@ static chtype s_looks;
 static int s_wait_milliseconds = -1;
 
 static m9_special_key_handler_t s_special_key_handler;
+static bool s_report_map_key;
 
 // --- Drawing -----------------------------------------------------------------
 
@@ -62,6 +64,12 @@ static uint8_t screen_looks(chtype looks)
     }
     if (looks & A_UNDERLINE) {
         result |= M9_TEXT_UNDERLINE;
+    }
+    if (looks & A_DIM) {
+        result |= M9_TEXT_DIM;
+    }
+    if (looks & A_INPUT) {
+        result |= M9_TEXT_INPUT;
     }
     return result;
 }
@@ -85,6 +93,8 @@ static void advance_cursor(void)
 
 WINDOW *m9_curses_initscr(void)
 {
+    LINES = m9_textscreen_rows();
+    COLS = m9_textscreen_columns();
     m9_curses_clear();
     return stdscr;
 }
@@ -156,6 +166,12 @@ int m9_curses_attroff(chtype looks)
     return OK;
 }
 
+int m9_curses_curs_set(int visibility)
+{
+    m9_textscreen_show_cursor(visibility != 0);
+    return OK;
+}
+
 int m9_curses_refresh(void)
 {
     m9_textscreen_set_cursor(s_cursor_y, s_cursor_x);
@@ -175,6 +191,11 @@ void m9_input_set_special_key_handler(m9_special_key_handler_t handler)
     s_special_key_handler = handler;
 }
 
+void m9_input_report_map_key(bool report)
+{
+    s_report_map_key = report;
+}
+
 // Translates a key of the M9 keyboard to the value getch() returns for it.
 // Returns ERR for a key that getch() does not report.
 static int translate_keyboard_key(uint8_t code)
@@ -187,6 +208,7 @@ static int translate_keyboard_key(uint8_t code)
     case M9_KEY_RIGHT:          return KEY_RIGHT;
     case M9_KEY_UP:             return KEY_UP;
     case M9_KEY_DOWN:           return KEY_DOWN;
+    case M9_KEY_MAP:            return s_report_map_key ? KEY_M9_MAP : ERR;
     default:
         break;
     }

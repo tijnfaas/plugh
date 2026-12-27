@@ -4,7 +4,7 @@ GlkTerm is a Glk library for text terminals by Andrew Plotkin, released under
 the MIT licence (see `src/LICENSE`).
 
 The files in `src/` are a copy of GlkTerm 1.0.4 from
-https://github.com/erkyrath/glkterm, with five changes. Each is marked with
+https://github.com/erkyrath/glkterm, with six changes. Each is marked with
 `PLUGH` in the source, and the exact changes are recorded in
 `plugh-changes.patch`.
 
@@ -23,6 +23,9 @@ https://github.com/erkyrath/glkterm, with five changes. Each is marked with
   marker shows that a key press is needed. GlkTerm itself waits without
   showing anything. The next page repeats the last line, because the marker
   covers the end of it.
+- `gtwindow.c`: what the player typed gets a look of its own (`A_INPUT`,
+  an addition of the M9's curses subset) instead of bold, so that the M9
+  screen can show it in its own colour.
 - `gtevent.c`: `glkterm_skip_first_page_breaks()` (see
   `include/glkterm_run.h`) lets the text printed before the first input
   pass without page breaks. PLUGH uses it when a story is resumed.

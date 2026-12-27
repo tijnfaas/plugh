@@ -10,7 +10,7 @@
 // one. Fills `file_name`, a buffer of STORY_NAME_BYTES (see stories.h).
 //
 // Up and Down move through the list, a letter jumps to the next story that
-// starts with it, Enter chooses.
+// starts with it, Enter chooses. The Map key opens the settings screen.
 //
 // When there are no stories it shows where to put them and returns false.
 bool library_choose(char *file_name);

@@ -8,6 +8,8 @@
 #include <string.h>
 
 #include "curses.h"
+#include "m9_input.h"
+#include "settings_screen.h"
 #include "stories.h"
 
 // Layout of the screen, in text rows.
@@ -80,6 +82,7 @@ static void draw_story(int row, const story_t *story, bool selected)
     fill_row(row);
     put_text(row, 1, name);
     if (story->in_progress) {
+        attrset(selected ? A_REVERSE : A_DIM);
         put_text(row, label_column, IN_PROGRESS_LABEL);
     }
     attrset(A_NORMAL);
@@ -117,9 +120,21 @@ static void show_no_stories(void)
     put_text(2, 1, "There are no stories on the SD card.");
     put_text(4, 1, "Story files belong in the folder");
     put_text(5, 1, "plugh/games on the card.");
+    attrset(A_DIM);
     put_text(LINES - 1, 1, "Chat: MeshCore");
-    move(LINES - 1, COLS - 1);
+    attrset(A_NORMAL);
+    curs_set(0);
     refresh();
+}
+
+// Draws the parts of the screen that stay the same while choosing.
+static void draw_frame(size_t story_count)
+{
+    clear();
+    draw_title(story_count);
+    attrset(A_DIM);
+    put_text(LINES - 1, 1, "Enter: play  Map: menu  Chat: MeshCore");
+    attrset(A_NORMAL);
 }
 
 bool library_choose(char *file_name)
@@ -134,10 +149,11 @@ bool library_choose(char *file_name)
     size_t selected = 0;
     size_t first_shown = 0;
 
-    clear();
-    draw_title(count);
-    put_text(LINES - 1, 1, "Enter: play   Chat: MeshCore");
+    // The selected row shows where the player is; no cursor is needed.
+    curs_set(0);
+    draw_frame(count);
     timeout(-1);
+    m9_input_report_map_key(true);
 
     while (true) {
         // Scroll the list so that the selected story is on the screen.
@@ -149,8 +165,6 @@ bool library_choose(char *file_name)
         }
         draw_list(stories, count, first_shown, selected);
 
-        // Park the cursor in the corner, out of the way of the list.
-        move(LINES - 1, COLS - 1);
         int key = getch();
 
         if (key == KEY_RETURN) {
@@ -159,11 +173,16 @@ bool library_choose(char *file_name)
             selected = (selected == 0) ? count - 1 : selected - 1;
         } else if (key == KEY_DOWN) {
             selected = (selected + 1) % count;
+        } else if (key == KEY_M9_MAP) {
+            settings_screen_show();
+            draw_frame(count);
         } else if (key > 0 && key < 0x80 && isalnum(key)) {
             selected = next_with_letter(stories, count, selected, key);
         }
     }
 
+    m9_input_report_map_key(false);
+    curs_set(1);
     strcpy(file_name, stories[selected].file_name);
     free(stories);
     return true;

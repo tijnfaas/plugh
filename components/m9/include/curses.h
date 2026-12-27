@@ -46,6 +46,10 @@ extern int COLS;
 #define A_REVERSE       0x10000UL
 #define A_BOLD          0x20000UL
 #define A_UNDERLINE     0x40000UL
+#define A_DIM           0x80000UL
+// Not part of curses: marks what the player typed, which the M9 screen
+// shows in its own colour.
+#define A_INPUT         0x100000UL
 
 // Values getch() returns for keys that are not characters.
 #define KEY_DOWN        0x102
@@ -61,6 +65,9 @@ extern int COLS;
 #define KEY_ENTER       0x157
 #define KEY_END         0x168
 #define KEY_HELP        0x16B
+// Not part of curses: the Map key of the M9. getch() only returns it after
+// m9_input_report_map_key(true); see m9_input.h.
+#define KEY_M9_MAP      0x1F0
 
 // Starting and stopping. The settings functions exist for programs that
 // call them; this screen has only one way of working.
@@ -74,6 +81,7 @@ extern int COLS;
 #define scrollok(window, on)    OK
 
 // Drawing. Nothing appears on the display before refresh().
+// curs_set(0) hides the cursor, curs_set(1) shows it.
 #define move(y, x)              m9_curses_move((y), (x))
 #define addch(ch)               m9_curses_addch(ch)
 #define mvaddch(y, x, ch)       (m9_curses_move((y), (x)), m9_curses_addch(ch))
@@ -83,6 +91,7 @@ extern int COLS;
 #define attrset(looks)          m9_curses_attrset(looks)
 #define attron(looks)           m9_curses_attron(looks)
 #define attroff(looks)          m9_curses_attroff(looks)
+#define curs_set(visibility)    m9_curses_curs_set(visibility)
 #define refresh()               m9_curses_refresh()
 #define wrefresh(window)        m9_curses_redraw()
 
@@ -103,6 +112,7 @@ int m9_curses_clear(void);
 int m9_curses_attrset(chtype looks);
 int m9_curses_attron(chtype looks);
 int m9_curses_attroff(chtype looks);
+int m9_curses_curs_set(int visibility);
 int m9_curses_refresh(void);
 int m9_curses_redraw(void);
 int m9_curses_getch(void);

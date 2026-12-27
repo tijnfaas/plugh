@@ -74,8 +74,12 @@ void gli_initialize_windows()
             val |= A_UNDERLINE;
         if (ix == style_Alert)
             val |= A_REVERSE;
-        if (ix == style_Header || ix == style_Subheader || ix == style_Input)
+        if (ix == style_Header || ix == style_Subheader)
             val |= A_BOLD;
+        /* PLUGH: what the player typed is not bold, as in GlkTerm, but has
+            a look of its own, which the M9 screen shows in its own colour. */
+        if (ix == style_Input)
+            val |= A_INPUT;
         
         win_textbuffer_styleattrs[ix] = val;
         if (pref_reverse_textgrids)

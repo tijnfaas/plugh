@@ -41,6 +41,7 @@
 #include "m9_sdcard.h"
 #include "m9_textscreen.h"
 #include "session.h"
+#include "settings.h"
 #include "stories.h"
 
 #define SERIAL_UART             UART_NUM_0
@@ -274,6 +275,12 @@ void app_main(void)
         report("on the SD card.");
         return;
     }
+
+    // From here on the screen is used through curses, in the colours and
+    // at the size of text the player chose.
+    m9_textscreen_set_theme(settings_theme());
+    m9_textscreen_set_size(settings_text_size());
+    initscr();
 
     m9_input_set_special_key_handler(handle_special_key);
 
