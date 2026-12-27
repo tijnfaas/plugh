@@ -2,64 +2,98 @@
 //
 // PLUGH: interactive fiction for the Elecrow ThinkNode M9, next to MeshCore.
 //
-// This firmware lives in the second firmware slot (app1). In its current
-// state it is a hardware test bench:
+// This firmware lives in the second firmware slot (app1).
 //
 //   - At start it records itself (app1) in otadata, so that a software
 //     restart of this firmware comes back here.
-//   - It tests the built-in SD card: mount, list, write and read back.
-//   - It reports the working memory, including the extra 8 MB (PSRAM).
-//   - Typed text appears on the display; every key is also printed on the
-//     serial port.
+//   - It copies the built-in story, Adventure, to the SD card when it is not
+//     there yet, and plays it with the Bocfel interpreter.
+//   - The state of the story is saved every time it waits for input. After
+//     switching off, or a visit to MeshCore, play continues where it stopped.
 //   - The Chat key hands over to MeshCore (app0), which then runs until the
 //     device is switched off and on again.
 //
-// Commands on the serial port (115200 baud):
-//   m  hand over to MeshCore
-//   s  print the status
+// The USB serial port (115200 baud) mirrors the display, and text typed
+// there counts as keyboard input.
 
-#include <dirent.h>
 #include <errno.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include "driver/uart.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "bocfel_run.h"
 #include "m9_board.h"
+#include "m9_console.h"
 #include "m9_display.h"
 #include "m9_keyboard.h"
 #include "m9_sdcard.h"
 #include "m9_textscreen.h"
 
-#define CONSOLE_UART            UART_NUM_0
-#define CONSOLE_RX_BUFFER       256
-#define POLL_INTERVAL_MS        20
-#define HEARTBEAT_INTERVAL_MS   5000
+#define SERIAL_UART             UART_NUM_0
+#define SERIAL_RX_BUFFER        256
 
-// Folder on the SD card that belongs to this firmware.
+// Folders on the SD card that belong to this firmware.
 #define PLUGH_FOLDER            M9_SDCARD_MOUNT_POINT "/plugh"
-#define SELFTEST_FILE           PLUGH_FOLDER "/selftest.txt"
-#define SELFTEST_TEXT           "A hollow voice says \"Plugh\"."
+#define GAMES_FOLDER            PLUGH_FOLDER "/games"
+#define SAVES_FOLDER            PLUGH_FOLDER "/saves"
 
-// At most this many root entries of the SD card are listed on the serial port.
-#define MAX_LISTED_ENTRIES      30
+// The story that is built into the firmware.
+#define BUILTIN_STORY_PATH      GAMES_FOLDER "/Advent.z5"
+extern const uint8_t builtin_story_start[] asm("_binary_Advent_z5_start");
+extern const uint8_t builtin_story_end[]   asm("_binary_Advent_z5_end");
+
+// Where the interpreter keeps the state of the built-in story between
+// sessions, so that play continues where it stopped.
+#define BUILTIN_AUTOSAVE_PATH   SAVES_FOLDER "/Advent.z5.autosave"
+
+// The interpreter runs in its own task, with a stack sized for it.
+#define STORY_TASK_STACK_BYTES  (64 * 1024)
+#define STORY_TASK_PRIORITY     5
+
+#define RESTART_DELAY_MS        3000
+
+// Longest diagnostic line that is passed on whole; longer ones are cut.
+#define LOG_LINE_BYTES          256
 
 // True once the display shows the text screen.
 static bool s_screen_ready;
 
 // --- Reporting -------------------------------------------------------------
 
+// Sends the diagnostic messages of ESP-IDF to the serial port.
+//
+// By default they go to the standard output of the task that causes them.
+// For the story task that is the display, where they would end up in the
+// middle of the story.
+static int log_to_serial(const char *format, va_list arguments)
+{
+    char line[LOG_LINE_BYTES];
+
+    int length = vsnprintf(line, sizeof(line), format, arguments);
+    if (length <= 0) {
+        return length;
+    }
+    if (length >= (int)sizeof(line)) {
+        length = sizeof(line) - 1;
+    }
+    uart_write_bytes(SERIAL_UART, line, (size_t)length);
+    return length;
+}
+
 // Prints one line on the serial port and, when available, on the display.
+// For use before the story starts.
 static void report(const char *line)
 {
     printf("%s\n", line);
@@ -86,36 +120,6 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
-// Name of a key that has no printable character, or NULL for printable keys.
-static const char *special_key_name(uint8_t code)
-{
-    switch (code) {
-    case M9_KEY_BACKSPACE:      return "backspace";
-    case M9_KEY_ENTER:          return "enter";
-    case M9_KEY_CHAT:           return "chat";
-    case M9_KEY_HOME:           return "home";
-    case M9_KEY_MAP:            return "map";
-    case M9_KEY_BACKSPACE_LONG: return "backspace (long press)";
-    case M9_KEY_LEFT:           return "left";
-    case M9_KEY_UP:             return "up";
-    case M9_KEY_DOWN:           return "down";
-    case M9_KEY_RIGHT:          return "right";
-    default:                    return NULL;
-    }
-}
-
-static void print_key(uint8_t code)
-{
-    const char *name = special_key_name(code);
-    if (name != NULL) {
-        printf("key 0x%02X  %s\n", code, name);
-    } else if (code >= 0x20 && code <= 0x7E) {
-        printf("key 0x%02X  '%c'\n", code, code);
-    } else {
-        printf("key 0x%02X  (unknown)\n", code);
-    }
-}
-
 static void print_slot(const char *role, const esp_partition_t *slot)
 {
     if (slot == NULL) {
@@ -125,6 +129,7 @@ static void print_slot(const char *role, const esp_partition_t *slot)
     printf("  %-9s %s at 0x%06x\n", role, slot->label, (unsigned)slot->address);
 }
 
+// Prints the state of the firmware on the serial port.
 static void print_status(void)
 {
     printf("\n--- PLUGH status ---\n");
@@ -138,7 +143,9 @@ static void print_status(void)
     }
     printf("  display   %s\n", s_screen_ready ? "on" : "not available");
     printf("  SD card   %s\n", m9_sdcard_is_mounted() ? "mounted" : "not mounted");
-    printf("  serial commands: m = hand over to MeshCore, s = status\n");
+    printf("  memory    %u KB free on the chip, %u KB extra (PSRAM)\n",
+           (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+           (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024));
     printf("  M9 keyboard: Chat key = hand over to MeshCore\n\n");
 }
 
@@ -168,27 +175,16 @@ static void record_self_as_boot_slot(void)
     }
 }
 
+// Restarts into MeshCore. Returns only when that is not possible.
 static void hand_over_to_meshcore(void)
 {
     const esp_partition_t *meshcore = find_slot(ESP_PARTITION_SUBTYPE_APP_OTA_0);
-    if (meshcore == NULL) {
-        printf("Cannot hand over: slot app0 not found.\n");
+    if (meshcore == NULL || meshcore == esp_ota_get_running_partition()) {
         return;
     }
-    if (meshcore == esp_ota_get_running_partition()) {
-        printf("Cannot hand over: this firmware is running from app0.\n");
+    if (record_boot_slot(meshcore) != ESP_OK) {
         return;
     }
-
-    esp_err_t err = record_boot_slot(meshcore);
-    if (err != ESP_OK) {
-        printf("Cannot hand over: %s\n", esp_err_to_name(err));
-        return;
-    }
-
-    printf("MeshCore recorded. Restarting...\n");
-    fflush(stdout);
-    vTaskDelay(pdMS_TO_TICKS(200));
     esp_restart();
 }
 
@@ -223,169 +219,91 @@ static void start_screen(void)
     s_screen_ready = true;
 }
 
-// --- SD card test ----------------------------------------------------------
+// --- The built-in story ----------------------------------------------------
 
-// Lists the root folder on the serial port and returns the number of entries,
-// or -1 when the folder cannot be opened.
-static int list_sdcard_root(void)
+static bool make_folder(const char *path)
 {
-    DIR *folder = opendir(M9_SDCARD_MOUNT_POINT);
-    if (folder == NULL) {
-        return -1;
+    if (mkdir(path, 0775) == 0 || errno == EEXIST) {
+        return true;
     }
-
-    int count = 0;
-    struct dirent *entry;
-    while ((entry = readdir(folder)) != NULL) {
-        if (count < MAX_LISTED_ENTRIES) {
-            printf("  %s%s\n", entry->d_name, entry->d_type == DT_DIR ? "/" : "");
-        }
-        count++;
-    }
-    closedir(folder);
-
-    if (count > MAX_LISTED_ENTRIES) {
-        printf("  ... and %d more\n", count - MAX_LISTED_ENTRIES);
-    }
-    return count;
+    printf("Could not create %s: %s\n", path, strerror(errno));
+    return false;
 }
 
-// Writes a small file in the PLUGH folder, reads it back, compares and
-// removes it again. Returns true when every step succeeded.
-static bool sdcard_write_and_read_back(void)
+// True when the story on the SD card has the size of the built-in one.
+static bool builtin_story_is_on_card(size_t expected_size)
 {
-    if (mkdir(PLUGH_FOLDER, 0775) != 0 && errno != EEXIST) {
-        printf("SD card: could not create %s: %s\n", PLUGH_FOLDER, strerror(errno));
+    struct stat info;
+    return stat(BUILTIN_STORY_PATH, &info) == 0 && (size_t)info.st_size == expected_size;
+}
+
+// Makes sure the built-in story is on the SD card. Returns true on success.
+static bool install_builtin_story(void)
+{
+    size_t size = (size_t)(builtin_story_end - builtin_story_start);
+
+    if (!make_folder(PLUGH_FOLDER) || !make_folder(GAMES_FOLDER) || !make_folder(SAVES_FOLDER)) {
         return false;
+    }
+    if (builtin_story_is_on_card(size)) {
+        return true;
     }
 
-    FILE *file = fopen(SELFTEST_FILE, "w");
+    FILE *file = fopen(BUILTIN_STORY_PATH, "wb");
     if (file == NULL) {
-        printf("SD card: could not create %s: %s\n", SELFTEST_FILE, strerror(errno));
+        printf("Could not create %s: %s\n", BUILTIN_STORY_PATH, strerror(errno));
         return false;
     }
-    bool written = fputs(SELFTEST_TEXT, file) >= 0;
+    bool written = fwrite(builtin_story_start, 1, size, file) == size;
     written = (fclose(file) == 0) && written;
     if (!written) {
-        printf("SD card: could not write %s\n", SELFTEST_FILE);
-        return false;
+        printf("Could not write %s\n", BUILTIN_STORY_PATH);
     }
-
-    char read_back[sizeof(SELFTEST_TEXT) + 8] = {0};
-    file = fopen(SELFTEST_FILE, "r");
-    if (file == NULL) {
-        printf("SD card: could not reopen %s: %s\n", SELFTEST_FILE, strerror(errno));
-        return false;
-    }
-    size_t length = fread(read_back, 1, sizeof(read_back) - 1, file);
-    fclose(file);
-    read_back[length] = '\0';
-
-    bool identical = strcmp(read_back, SELFTEST_TEXT) == 0;
-    if (!identical) {
-        printf("SD card: read back \"%s\", expected \"%s\"\n", read_back, SELFTEST_TEXT);
-    }
-
-    if (unlink(SELFTEST_FILE) != 0) {
-        printf("SD card: could not remove %s: %s\n", SELFTEST_FILE, strerror(errno));
-        return false;
-    }
-    return identical;
+    return written;
 }
 
-static void test_sdcard(void)
+// --- Playing ---------------------------------------------------------------
+
+// Keys the console does not use itself arrive here.
+static void handle_special_key(uint8_t code)
 {
-    // Room for the longest report line; the display wraps lines that are
-    // wider than the screen.
-    char line[80];
-
-    esp_err_t err = m9_sdcard_mount();
-    if (err != ESP_OK) {
-        snprintf(line, sizeof(line), "SD card: not mounted (%s)", esp_err_to_name(err));
-        report(line);
-        return;
-    }
-
-    unsigned megabytes = (unsigned)(m9_sdcard_capacity_bytes() / (1024 * 1024));
-    snprintf(line, sizeof(line), "SD card: mounted, %u MB", megabytes);
-    report(line);
-
-    printf("SD card: root folder:\n");
-    int entries = list_sdcard_root();
-    if (entries < 0) {
-        report("SD card: cannot list the root folder");
-    } else {
-        snprintf(line, sizeof(line), "SD card: %d items in the root folder", entries);
-        report(line);
-    }
-
-    report(sdcard_write_and_read_back() ? "SD card: write and read back OK"
-                                        : "SD card: write test FAILED");
-}
-
-// --- Memory ----------------------------------------------------------------
-
-// Reports the working memory: the chip's own RAM and the extra 8 MB (PSRAM).
-static void report_memory(void)
-{
-    char line[80];
-
-    unsigned internal_kb = (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
-    unsigned extra_kb = (unsigned)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024);
-
-    snprintf(line, sizeof(line), "Memory: %u KB free on the chip", internal_kb);
-    report(line);
-    if (extra_kb > 0) {
-        snprintf(line, sizeof(line), "Memory: %u KB extra (PSRAM)", extra_kb);
-        report(line);
-    } else {
-        report("Memory: extra memory NOT available");
-    }
-}
-
-// --- Input -----------------------------------------------------------------
-
-// Shows a typed key on the display.
-static void show_key_on_screen(uint8_t code)
-{
-    if (!s_screen_ready) {
-        return;
-    }
-
-    if (code == M9_KEY_ENTER) {
-        m9_textscreen_put_char('\n');
-    } else if (code == M9_KEY_BACKSPACE || code == M9_KEY_BACKSPACE_LONG) {
-        m9_textscreen_put_char('\b');
-    } else if (code >= 0x20 && code <= 0x7E) {
-        m9_textscreen_put_char((char)code);
-    } else {
-        return;   // keys without a character leave the screen as it is
-    }
-    m9_textscreen_flush();
-}
-
-static void handle_serial_command(uint8_t key)
-{
-    if (key == 's' || key == 'S') {
-        print_status();
-    } else if (key == 'm' || key == 'M') {
-        hand_over_to_meshcore();
-    }
-}
-
-static void handle_keyboard_key(uint8_t code)
-{
-    print_key(code);
     if (code == M9_KEY_CHAT) {
         hand_over_to_meshcore();
+    }
+}
+
+// The task the interpreter runs in. When the story ends, the firmware
+// restarts: the interpreter cannot be started twice.
+static void story_task(void *unused)
+{
+    (void)unused;
+
+    if (m9_console_attach_to_this_task() != ESP_OK) {
+        report("Could not start the console.");
+        vTaskDelete(NULL);
         return;
     }
-    show_key_on_screen(code);
+
+    // When an earlier session was saved, the interpreter replays its recent
+    // text before it asks for input. Only the last screenful matters then.
+    struct stat autosave_info;
+    if (stat(BUILTIN_AUTOSAVE_PATH, &autosave_info) == 0) {
+        m9_console_fast_forward_until_input();
+    }
+
+    // From here on, the standard output of this task is the M9 console.
+    bocfel_run(BUILTIN_STORY_PATH, BUILTIN_AUTOSAVE_PATH);
+
+    printf("\n[The story has ended. Restarting.]\n");
+    fflush(stdout);
+    vTaskDelay(pdMS_TO_TICKS(RESTART_DELAY_MS));
+    esp_restart();
 }
 
 void app_main(void)
 {
-    ESP_ERROR_CHECK(uart_driver_install(CONSOLE_UART, CONSOLE_RX_BUFFER, 0, 0, NULL, 0));
+    ESP_ERROR_CHECK(uart_driver_install(SERIAL_UART, SERIAL_RX_BUFFER, 0, 0, NULL, 0));
+    esp_log_set_vprintf(log_to_serial);
 
     printf("\nPLUGH started\n");
     record_self_as_boot_slot();
@@ -398,32 +316,30 @@ void app_main(void)
     start_keyboard();
     start_screen();
 
-    report("PLUGH");
-    report("");
-    test_sdcard();
-    report_memory();
-    report("");
-    report("Type on the keyboard.");
-    report("Chat key: start MeshCore.");
-    report("");
+    err = m9_sdcard_mount();
     print_status();
 
-    TickType_t last_heartbeat = xTaskGetTickCount();
-    while (true) {
-        // Waiting for a serial byte doubles as the poll interval.
-        uint8_t serial_key;
-        if (uart_read_bytes(CONSOLE_UART, &serial_key, 1, pdMS_TO_TICKS(POLL_INTERVAL_MS)) == 1) {
-            handle_serial_command(serial_key);
-        }
+    if (err != ESP_OK) {
+        report("PLUGH");
+        report("");
+        report("The SD card could not be read.");
+        report("Stories live on the SD card,");
+        report("so there is nothing to play.");
+        return;
+    }
+    if (!install_builtin_story()) {
+        report("PLUGH");
+        report("");
+        report("Could not put the built-in story");
+        report("on the SD card.");
+        return;
+    }
 
-        uint8_t key_code;
-        if (m9_keyboard_read_key(&key_code)) {
-            handle_keyboard_key(key_code);
-        }
+    m9_console_set_key_handler(handle_special_key);
 
-        if (xTaskGetTickCount() - last_heartbeat >= pdMS_TO_TICKS(HEARTBEAT_INTERVAL_MS)) {
-            last_heartbeat = xTaskGetTickCount();
-            printf("PLUGH alive (type on the M9; Chat key = MeshCore)\n");
-        }
+    BaseType_t created = xTaskCreate(story_task, "story", STORY_TASK_STACK_BYTES,
+                                     NULL, STORY_TASK_PRIORITY, NULL);
+    if (created != pdPASS) {
+        report("Could not start the story (out of memory).");
     }
 }

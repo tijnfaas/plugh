@@ -140,6 +140,11 @@ void m9_textscreen_write(const char *text)
     }
 }
 
+int m9_textscreen_column(void)
+{
+    return s_cursor_column;
+}
+
 esp_err_t m9_textscreen_flush(void)
 {
     if (s_row_pixels == NULL) {

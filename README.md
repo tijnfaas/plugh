@@ -11,16 +11,19 @@ MeshCore, its settings and its identity stay untouched.
 
 ## Status
 
-Early development. What works today, on a ThinkNode M9 hardware version 1.1
-with MeshCore Ripple 12.2:
+Early development, on a ThinkNode M9 hardware version 1.1 with MeshCore
+Ripple 12.2. What works today:
 
 - dual boot with a custom bootloader
-- reading the keyboard
-- text on the display
-- reading and writing the built-in SD card
-- the extra 8 MB of working memory (PSRAM)
+- playing Z-machine stories (versions 1-5, 7 and 8) with the Bocfel
+  interpreter, on the device's own keyboard and display
+- continuing where you stopped: the state of the story is saved at every
+  prompt and restored at the next start
+- the built-in SD card and the extra 8 MB of working memory (PSRAM)
 
-Playing games does not work yet.
+Not there yet: a status line, a library to choose stories from, fetching
+stories over Wi-Fi, and interpreters for other story formats. For now the
+firmware plays one built-in story.
 
 ## How the dual boot works
 
@@ -37,6 +40,14 @@ The bootloader never writes to flash.
 ## Building
 
 Requires ESP-IDF v5.5.7.
+
+The built-in story is not part of this repository. Before building, put the
+Z-machine version of Adventure (Colossal Cave) in `assets/`:
+
+```
+mkdir -p assets
+curl -fL -o assets/Advent.z5 https://ifarchive.org/if-archive/games/zcode/Advent.z5
+```
 
 ```
 idf.py build
@@ -64,6 +75,7 @@ MeshCore in slot `app0`.
 | Path | Contents |
 | --- | --- |
 | `main/` | the PLUGH firmware |
+| `components/bocfel/` | the Bocfel Z-machine interpreter (MIT licence) |
 | `bootloader_components/main/` | the dual-boot bootloader |
 | `partitions.csv` | the partition layout already on the M9; never flashed |
 | `tools/` | flashing scripts and the font generator |
@@ -75,6 +87,8 @@ later. See `LICENSE`.
 
 Parts with their own terms:
 
+- `components/bocfel/src/` is Bocfel by Chris Spiegel, under the MIT licence.
+  See `components/bocfel/README.md` for its origin and the one change made.
 - `bootloader_components/main/bootloader_start.c` is based on an ESP-IDF
   example by Espressif Systems, under the Apache License 2.0.
 - The glyph shapes in `main/m9_font_8x16.h` are rendered from DejaVu Sans Mono,

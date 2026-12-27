@@ -24,5 +24,8 @@ void m9_textscreen_put_char(char character);
 // Adds a zero-terminated string, character by character.
 void m9_textscreen_write(const char *text);
 
+// Column of the cursor on its line: 0 at the start of a line.
+int m9_textscreen_column(void);
+
 // Sends every changed row to the display.
 esp_err_t m9_textscreen_flush(void);
