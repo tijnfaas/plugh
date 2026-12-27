@@ -13,8 +13,8 @@
 //   - The Chat key hands over to MeshCore (app0), which then runs until the
 //     device is switched off and on again.
 //
-// The USB serial port (115200 baud) mirrors the display, and text typed
-// there counts as keyboard input.
+// Text typed on the USB serial port (115200 baud) counts as keyboard input.
+// Diagnostic messages are printed there.
 
 #include <errno.h>
 #include <stdarg.h>
@@ -35,8 +35,8 @@
 
 #include "bocfel_run.h"
 #include "m9_board.h"
-#include "m9_console.h"
 #include "m9_display.h"
+#include "m9_input.h"
 #include "m9_keyboard.h"
 #include "m9_sdcard.h"
 #include "m9_textscreen.h"
@@ -61,8 +61,6 @@ extern const uint8_t builtin_story_end[]   asm("_binary_Advent_z5_end");
 // The interpreter runs in its own task, with a stack sized for it.
 #define STORY_TASK_STACK_BYTES  (64 * 1024)
 #define STORY_TASK_PRIORITY     5
-
-#define RESTART_DELAY_MS        3000
 
 // Longest diagnostic line that is passed on whole; longer ones are cut.
 #define LOG_LINE_BYTES          256
@@ -264,7 +262,7 @@ static bool install_builtin_story(void)
 
 // --- Playing ---------------------------------------------------------------
 
-// Keys the console does not use itself arrive here.
+// Keys the text screen does not use for typing arrive here.
 static void handle_special_key(uint8_t code)
 {
     if (code == M9_KEY_CHAT) {
@@ -278,25 +276,9 @@ static void story_task(void *unused)
 {
     (void)unused;
 
-    if (m9_console_attach_to_this_task() != ESP_OK) {
-        report("Could not start the console.");
-        vTaskDelete(NULL);
-        return;
-    }
-
-    // When an earlier session was saved, the interpreter replays its recent
-    // text before it asks for input. Only the last screenful matters then.
-    struct stat autosave_info;
-    if (stat(BUILTIN_AUTOSAVE_PATH, &autosave_info) == 0) {
-        m9_console_fast_forward_until_input();
-    }
-
-    // From here on, the standard output of this task is the M9 console.
     bocfel_run(BUILTIN_STORY_PATH, BUILTIN_AUTOSAVE_PATH);
 
-    printf("\n[The story has ended. Restarting.]\n");
-    fflush(stdout);
-    vTaskDelay(pdMS_TO_TICKS(RESTART_DELAY_MS));
+    printf("The story has ended. Restarting.\n");
     esp_restart();
 }
 
@@ -335,7 +317,7 @@ void app_main(void)
         return;
     }
 
-    m9_console_set_key_handler(handle_special_key);
+    m9_input_set_special_key_handler(handle_special_key);
 
     BaseType_t created = xTaskCreate(story_task, "story", STORY_TASK_STACK_BYTES,
                                      NULL, STORY_TASK_PRIORITY, NULL);

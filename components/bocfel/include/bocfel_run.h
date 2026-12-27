@@ -8,9 +8,8 @@
 extern "C" {
 #endif
 
-// Plays the story file at `story_path` on the standard input and output of
-// the calling task, and returns when the story ends. The return value is the
-// exit code of the interpreter: 0 for a normal end.
+// Plays the story file at `story_path` on the M9 text screen, and returns
+// when the story ends.
 //
 // `autosave_path` names a file in which the interpreter keeps the state of
 // the story. It is rewritten every time the story waits for input. When the
@@ -19,7 +18,7 @@ extern "C" {
 //
 // Call this at most once per start of the firmware: the interpreter keeps
 // its state in global variables and cannot be started a second time.
-int bocfel_run(const char *story_path, const char *autosave_path);
+void bocfel_run(const char *story_path, const char *autosave_path);
 
 #ifdef __cplusplus
 }

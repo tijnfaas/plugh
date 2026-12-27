@@ -2,18 +2,14 @@
 
 #include "bocfel_run.h"
 
-#include <cstdio>
-#include <exception>
-#include <ext/stdio_sync_filebuf.h>
-#include <iostream>
+#include <sys/stat.h>
+
 #include <optional>
 #include <string>
 
+#include "glkterm_run.h"
 #include "options.h"
 #include "osdep.h"
-
-// Bocfel's own main(), renamed by the build (see CMakeLists.txt).
-int bocfel_main(int argc, char **argv);
 
 static std::optional<std::string> s_autosave_path;
 
@@ -24,31 +20,34 @@ std::optional<std::string> zterp_os_autosave_name()
     return s_autosave_path;
 }
 
-extern "C" int bocfel_run(const char *story_path, const char *autosave_path)
+extern "C" void bocfel_run(const char *story_path, const char *autosave_path)
 {
-    // std::cin and std::cout were bound to the firmware's serial console
-    // when the firmware started. Bind them to the standard streams of this
-    // task, which may have been pointed elsewhere.
-    static __gnu_cxx::stdio_sync_filebuf<char> input_buffer(stdin);
-    static __gnu_cxx::stdio_sync_filebuf<char> output_buffer(stdout);
-    std::cin.rdbuf(&input_buffer);
-    std::cout.rdbuf(&output_buffer);
-
     if (autosave_path != nullptr) {
         s_autosave_path = autosave_path;
         options.autosave = true;
+
+        // When there is an autosave, Bocfel resumes the story and replays
+        // what was on the screen. Start at the end of that replay.
+        struct stat autosave_info;
+        if (stat(autosave_path, &autosave_info) == 0) {
+            glkterm_skip_first_page_breaks();
+        }
     }
 
-    std::string program = "bocfel";
+    // After a restore the player asked for, do not replay the whole story
+    // so far: on a small screen that is many pages.
+    options.disable_history_playback = true;
+
+    // The command line GlkTerm is started with. "-ml no" gives the bottom
+    // line of the screen to the story instead of reserving it for messages.
+    std::string program = "plugh";
+    std::string message_line = "-ml";
+    std::string no = "no";
     std::string story = story_path;
-    char *arguments[] = { program.data(), story.data(), nullptr };
+    char *arguments[] = {
+        program.data(), message_line.data(), no.data(), story.data(), nullptr,
+    };
 
-    try {
-        return bocfel_main(2, arguments);
-    } catch (const std::exception &error) {
-        std::printf("\n[Interpreter error: %s]\n", error.what());
-    } catch (...) {
-        std::printf("\n[Interpreter error]\n");
-    }
-    return 1;
+    // GlkTerm starts Bocfel through its Glk entry points.
+    glkterm_run(4, arguments);
 }

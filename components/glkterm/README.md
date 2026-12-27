@@ -1,0 +1,28 @@
+# GlkTerm
+
+GlkTerm is a Glk library for text terminals by Andrew Plotkin, released under
+the MIT licence (see `src/LICENSE`).
+
+The files in `src/` are a copy of GlkTerm 1.0.4 from
+https://github.com/erkyrath/glkterm, with five changes. Each is marked with
+`PLUGH` in the source, and the exact changes are recorded in
+`plugh-changes.patch`.
+
+- `gtoption.h`, the file GlkTerm provides for adapting it to a system: the
+  options for Unix signals are switched off, because the M9 has none, and
+  the name of the port is filled in.
+- `gtfref.c`: a mistake is corrected that made a save and its restore
+  disagree about the file name when the name was typed without a suffix.
+  And on a screen narrower than 60 columns the question for a file
+  name is short ("Save as:", "Load:"), so that there is room to type.
+- `gtmessin.c`: a file name that is longer than the room on the line scrolls
+  sideways instead of running off the screen.
+- `gtw_buf.c`: when there is more text than fits on the screen, a `[more]`
+  marker shows that a key press is needed. GlkTerm itself waits without
+  showing anything. The next page repeats the last line, because the marker
+  covers the end of it.
+- `gtevent.c`: `glkterm_skip_first_page_breaks()` (see
+  `include/glkterm_run.h`) lets the text printed before the first input
+  pass without page breaks. PLUGH uses it when a story is resumed.
+
+`glkterm_run.c`, `include/` and `CMakeLists.txt` are part of PLUGH.

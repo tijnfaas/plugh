@@ -1,0 +1,180 @@
+--- a/gtoption.h
++++ b/gtoption.h
+@@ -17,7 +17,7 @@
+ /* Options: */
+ 
+ #define LIBRARY_VERSION "1.0.4"
+-#define LIBRARY_PORT "Generic"
++#define LIBRARY_PORT "PLUGH on the ThinkNode M9"
+ 
+ /* If you change this code substantially, you should change the
+     LIBRARY_PORT definition to something which explains what the
+@@ -47,7 +47,7 @@
+     gtevent.c to use a different time API.
+ */
+ 
+-#define OPT_USE_SIGNALS
++/* #define OPT_USE_SIGNALS */ /* PLUGH: the M9 has no Unix signals */
+ 
+ /* OPT_USE_SIGNALS should be defined if your OS uses SIGINT, SIGHUP,
+     SIGTSTP and SIGCONT signals when the program is interrupted, paused, 
+@@ -65,7 +65,7 @@
+     the greatest solution, but it works.)
+ */
+ 
+-#define OPT_WINCHANGED_SIGNAL
++/* #define OPT_WINCHANGED_SIGNAL */ /* PLUGH: the M9 has no Unix signals */
+ 
+ /* OPT_WINCHANGED_SIGNAL should be defined if your OS sends a
+     SIGWINCH signal whenever the window size changes. If this
+--- a/gtfref.c
++++ b/gtfref.c
+@@ -239,6 +239,14 @@
+     
+     sprintf(prbuf, "%s %s: ", prompt, prompt2);
+     
++    /* PLUGH: on a narrow screen the full prompt leaves no room to type. */
++    if (content_box.right - content_box.left < 60) {
++        if (fmode == filemode_Read)
++            strcpy(prbuf, "Load: ");
++        else
++            strcpy(prbuf, "Save as: ");
++    }
++    
+     if (pref_prompt_defaults) {
+         strcpy(buf, lastbuf);
+         val = strlen(buf);
+@@ -279,8 +287,11 @@
+     /* If there is no dot-suffix, add a standard one. */
+     val = strlen(newbuf);
+     gotdot = FALSE;
+-    while (val && (buf[val-1] != '/')) {
+-        if (buf[val-1] == '.') {
++    /* PLUGH: this loop looked in buf, the text as typed, at positions that
++        belong to newbuf, the full path. It then found or missed the dot by
++        accident, so a save and its restore could disagree about the name. */
++    while (val && (newbuf[val-1] != '/')) {
++        if (newbuf[val-1] == '.') {
+             gotdot = TRUE;
+             break;
+         }
+--- a/gtmessin.c
++++ b/gtmessin.c
+@@ -38,6 +38,7 @@
+ 
+ static void handle_key(inline_t *lin, int key);
+ static void update_text(inline_t *lin);
++static int hidden_chars(inline_t *lin); /* PLUGH */
+ 
+ int gli_msgin_getchar(char *prompt, int hilite)
+ {
+@@ -137,7 +138,9 @@
+     while (!lin->done) {
+         int key;
+         
+-        move(lin->orgy, lin->orgx + lin->curs);
++        /* PLUGH: redraw the text, which may have scrolled sideways. */
++        update_text(lin);
++        move(lin->orgy, lin->orgx + lin->curs - hidden_chars(lin));
+         if (needrefresh) {
+             refresh();
+             needrefresh = FALSE;
+@@ -167,12 +170,26 @@
+     return lin->accept;
+ }
+ 
++/* PLUGH: the number of characters at the start of the text that are not
++    shown, because the text is too long for the room right of the prompt.
++    The text scrolls sideways to keep the cursor on the screen. */
++static int hidden_chars(inline_t *lin)
++{
++    int room = COLS - 1 - lin->orgx;
++    if (room < 1)
++        room = 1;
++    if (lin->curs > room)
++        return lin->curs - room;
++    return 0;
++}
++
+ static void update_text(inline_t *lin)
+ {
+     int ix;
++    int first = hidden_chars(lin);
+     
+     move(lin->orgy, lin->orgx);
+-    for (ix=0; ix<lin->len; ix++) {
++    for (ix=first; ix<lin->len && lin->orgx+(ix-first) < COLS-1; ix++) {
+         addch(lin->buf[ix]);
+     }
+     clrtoeol();
+--- a/gtw_buf.c
++++ b/gtw_buf.c
+@@ -506,6 +506,25 @@
+         dwin->scrollline = 0;
+ }
+ 
++/* PLUGH: show that there is more text below what is on the screen, and
++    that a key press is needed to see it. */
++static void draw_more_marker(window_textbuffer_t *dwin)
++{
++    static char *marker = "[more]";
++    int length = strlen(marker);
++
++    if (dwin->height < 1 || dwin->width < length)
++        return;
++    if (dwin->scrollline + dwin->height >= dwin->numlines)
++        return;
++
++    move(dwin->owner->bbox.top + dwin->height - 1,
++        dwin->owner->bbox.left + dwin->width - length);
++    attrset(A_REVERSE);
++    addstr(marker);
++    attrset(0);
++}
++
+ static void updatetext(window_textbuffer_t *dwin)
+ {
+     long drawbeg, drawend;
+@@ -623,6 +642,8 @@
+             }
+         }
+     }
++
++    draw_more_marker(dwin); /* PLUGH */
+ }
+ 
+ void win_textbuffer_redraw(window_t *win)
+@@ -1360,7 +1381,9 @@
+             val = dwin->scrollline - dwin->height;
+             break;
+         case gcmd_DownPage:
+-            val = dwin->scrollline + dwin->height;
++            /* PLUGH: one line less than a page, so that the line the
++                "[more]" marker covered is shown again at the top. */
++            val = dwin->scrollline + dwin->height - 1;
+             break;
+         default:
+             val = dwin->scrollline;
+--- a/gtevent.c
++++ b/gtevent.c
+@@ -17,6 +17,8 @@
+ #include "glk.h"
+ #include "glkterm.h"
+ 
++extern int glkterm_skip_paging_once; /* PLUGH: defined in glkterm_run.c */
++
+ /* A pointer to the place where the pending glk_select() will store its
+     event. When not inside a glk_select() call, this will be NULL. */
+ static event_t *curevent = NULL; 
+@@ -52,7 +54,10 @@
+     gli_event_clearevent(curevent);
+     
+     gli_windows_update();
+-    gli_windows_set_paging(FALSE);
++    /* PLUGH: the caller of glkterm_run() can ask to skip the page breaks
++        in the text printed before the first input (see glkterm_run.h). */
++    gli_windows_set_paging(glkterm_skip_paging_once);
++    glkterm_skip_paging_once = FALSE;
+     gli_input_guess_focus();
+     
+     while (curevent->type == evtype_None) {

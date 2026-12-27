@@ -14,4 +14,7 @@ exact change is recorded in `plugh-changes.patch`.
 - Bocfel: https://cspiegel.github.io/bocfel
 - Gargoyle: https://github.com/garglk/garglk
 
+Bocfel is built as a Glk program; the Glk library is in the `glkterm`
+component.
+
 `bocfel_run.cpp`, `include/` and `CMakeLists.txt` are part of PLUGH.

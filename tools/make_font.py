@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates main/m9_font_8x16.h: a 1-bit, 8x16 pixel bitmap font.
+"""Generates components/m9/m9_font_8x16.h: a 1-bit, 8x16 pixel bitmap font.
 
 The glyphs are rendered from DejaVu Sans Mono, which is free to use and
 redistribute (Bitstream Vera / DejaVu licence). Requires Pillow.
@@ -40,7 +40,7 @@ def render_glyph(font, char):
 def main():
     font_path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_FONT
     font = ImageFont.truetype(font_path, FONT_SIZE)
-    output = Path(__file__).resolve().parent.parent / "main" / "m9_font_8x16.h"
+    output = Path(__file__).resolve().parent.parent / "components" / "m9" / "m9_font_8x16.h"
 
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
