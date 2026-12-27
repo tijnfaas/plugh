@@ -1,0 +1,24 @@
+# ESP-IDF build output and generated settings.
+# sdkconfig is generated from sdkconfig.defaults; only the defaults are kept.
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Flash images. A backup of a device contains its MeshCore private key:
+# never commit one.
+*.bin
+
+# Reference copies of ESP-IDF sources used while developing.
+ref/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and operating systems
+.DS_Store
+.vscode/
+.idea/
+*.swp

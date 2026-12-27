@@ -1,0 +1,11 @@
+# Partition layout of the ThinkNode M9 as shipped with MeshCore Ripple 12.2.
+# This file only tells the build how large the app slot is.
+# It is never flashed: the table already on the device stays untouched.
+#
+# Name,    Type, SubType,  Offset,   Size
+nvs,       data, nvs,      0x9000,   0x5000
+otadata,   data, ota,      0xe000,   0x2000
+app0,      app,  ota_0,    0x10000,  0x640000
+app1,      app,  ota_1,    0x650000, 0x640000
+spiffs,    data, spiffs,   0xc90000, 0x360000
+coredump,  data, coredump, 0xff0000, 0x10000

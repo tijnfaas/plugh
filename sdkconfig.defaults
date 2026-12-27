@@ -1,0 +1,22 @@
+# Target and flash settings matching the ThinkNode M9.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# Use the partition layout that is already on the device.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# App rollback stays off (the ESP-IDF default): with it on, the bootloader
+# would write to otadata. The dual-boot bootloader never writes to flash.
+
+# Long file names on the SD card (story files rarely fit the 8.3 pattern).
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+
+# The extra 8 MB of working memory inside the ESP32-S3R8 (octal PSRAM).
+# If it cannot be started, the firmware carries on without it.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
