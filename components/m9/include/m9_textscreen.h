@@ -44,7 +44,7 @@ typedef enum {
 } m9_theme_t;
 
 #define M9_THEME_COUNT              4
-#define M9_THEME_DEFAULT            M9_THEME_PHOSPHOR
+#define M9_THEME_DEFAULT            M9_THEME_LANTERN
 
 // Looks of a cell; combine with |. The theme decides the colours.
 #define M9_TEXT_NORMAL          0x00
