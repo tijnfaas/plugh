@@ -91,6 +91,7 @@ MeshCore in slot `app0`.
 | `bootloader_components/main/` | the dual-boot bootloader |
 | `partitions.csv` | the partition layout already on the M9; never flashed |
 | `tools/` | flashing scripts and the font generator |
+| `docs/` | the user guide, and how PLUGH is built |
 
 ## Licence
 

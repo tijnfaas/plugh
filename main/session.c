@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A session: one run of the firmware, from the choice of a story to its end.
+// See session.h.
+//
+// The interpreter keeps its state in global variables and cannot be started
+// a second time. So a session plays exactly one story, and everything that
+// needs another story (leaving for the library, the end of the story) ends in
+// a restart of the firmware. What is being played is kept on the SD card (see
+// stories.h), which is how the next start knows whether to show the library
+// or to go straight on with a story.
 
 #include "session.h"
 

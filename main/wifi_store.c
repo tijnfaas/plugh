@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The remembered Wi-Fi networks. See wifi_store.h.
+//
+// The file is read whole for every question and written whole for every
+// change, like the settings: there are at most eight lines.
 
 #include "wifi_store.h"
 
@@ -54,6 +59,7 @@ static int read_networks(remembered_t *networks)
     return count;
 }
 
+// Writes the file with these networks, replacing what was in it.
 static bool write_networks(const remembered_t *networks, int count)
 {
     FILE *file = fopen(STORE_FILE, "w");

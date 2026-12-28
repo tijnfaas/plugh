@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The settings on the SD card. See settings.h.
+//
+// A settings file is read anew for every question and written whole for
+// every change. The files are a few lines long and settings change rarely;
+// keeping nothing in memory means there is nothing that can disagree with
+// the card.
 
 #include "settings.h"
 

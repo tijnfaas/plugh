@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The settings screen. See settings_screen.h.
 
 #include "settings_screen.h"
 
@@ -61,6 +63,8 @@ static void draw_setting(setting_t setting, const char *name, const char *value,
     attrset(A_NORMAL);
 }
 
+// Draws the whole screen. The hint at the bottom depends on the selected
+// setting: some are changed with Left and Right, others open a screen.
 static void draw_screen(setting_t selected)
 {
     const char *hint = "Left/Right: change   Back: return";

@@ -1,4 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The text screen: a grid of character cells on the display.
+//
+// How it is built:
+//
+//   - s_cells holds, for every cell, a character and its looks. That is the
+//     whole content of the screen; nothing is kept as pixels.
+//   - Changing a cell only marks its row as changed. m9_textscreen_flush()
+//     draws the changed rows, a whole row at a time: it renders the row into
+//     one buffer of pixels and sends that to the display. A row is the unit
+//     because that is the largest block the display driver sends in one go.
+//   - A glyph is stored as one byte per pixel that says how much of the pixel
+//     the letter covers. render_cell() mixes the colour of the text and of
+//     the background with it, in SHADES steps, which gives smooth edges in
+//     any pair of colours.
+//   - The size of the text is the font; the font decides how many cells fit.
+//     A theme is a set of colours; the looks of a cell decide which one.
+//
+// See include/m9_textscreen.h for how it is used.
 
 #include "m9_textscreen.h"
 
@@ -101,6 +120,7 @@ static int s_top_margin;
 
 static const cell_t EMPTY_CELL = { ' ', M9_TEXT_NORMAL };
 
+// Empties one row of cells and marks it for drawing.
 static void clear_row(int row)
 {
     for (int column = 0; column < s_columns; column++) {
@@ -109,6 +129,8 @@ static void clear_row(int row)
     s_row_changed[row] = true;
 }
 
+// Moves every row one up; the top row is lost and the bottom row becomes
+// empty. All rows are marked for drawing, since all of them changed.
 static void scroll_up_one_row(void)
 {
     memmove(s_cells[0], s_cells[1], sizeof(s_cells[0]) * (size_t)(s_rows - 1));
@@ -118,6 +140,8 @@ static void scroll_up_one_row(void)
     clear_row(s_rows - 1);
 }
 
+// Moves the cursor to the start of the next row. On the last row the screen
+// scrolls instead, so the cursor is always on a row that exists.
 static void move_to_next_line(void)
 {
     s_row_changed[s_cursor_row] = true;   // the cursor leaves this row
@@ -130,6 +154,8 @@ static void move_to_next_line(void)
     s_row_changed[s_cursor_row] = true;
 }
 
+// Backspace: empties the cell before the cursor and moves the cursor there.
+// It does not go back to the previous row.
 static void remove_previous_character(void)
 {
     if (s_cursor_column == 0) {
@@ -140,6 +166,8 @@ static void remove_previous_character(void)
     s_row_changed[s_cursor_row] = true;
 }
 
+// Puts a character at the cursor and moves the cursor on, to the next row
+// when the row is full.
 static void add_printable_character(char character)
 {
     s_cells[s_cursor_row][s_cursor_column] = (cell_t){ character, M9_TEXT_NORMAL };
@@ -229,6 +257,7 @@ static void render_cell(int row, int column)
     }
 }
 
+// The font that belongs to a size of text. An unknown size gives the large one.
 static const m9_font_t *font_for(m9_text_size_t size)
 {
     switch (size) {
@@ -362,6 +391,7 @@ void m9_textscreen_set_cell(int row, int column, char character, uint8_t looks)
     s_row_changed[row] = true;
 }
 
+// Returns `value`, or the nearest of the two bounds when it lies outside them.
 static int limit(int value, int lowest, int highest)
 {
     if (value < lowest) {

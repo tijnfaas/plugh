@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Drawing that the screens of PLUGH have in common. See ui.h.
 
 #include "ui.h"
 

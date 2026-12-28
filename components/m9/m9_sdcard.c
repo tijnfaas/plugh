@@ -1,4 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The SD card built into the M9, as the folder /sdcard.
+//
+// The card is soldered inside the device and shares its SPI bus with the
+// display. ESP-IDF's "SD over SPI" driver and its FAT file system do the
+// work; after m9_sdcard_mount() the ordinary C functions (fopen, opendir,
+// rename) work on paths below /sdcard.
+//
+// The card is never formatted here. It may hold the files of other firmware,
+// MeshCore among them, and a card that cannot be read is a reason to stop,
+// not to wipe it.
 
 #include "m9_sdcard.h"
 
@@ -8,9 +19,15 @@
 
 #include "m9_board.h"
 
+// Files that can be open at the same time. PLUGH has at most a story, a
+// save file and an upload open; each open file costs memory.
 #define MAX_OPEN_FILES          4
+
+// Only used when a card is formatted, which this driver never does; the
+// mount configuration needs a value all the same.
 #define ALLOCATION_UNIT_BYTES   (16 * 1024)
 
+// The card, once it is mounted; NULL before that.
 static sdmmc_card_t *s_card;
 
 esp_err_t m9_sdcard_mount(void)
@@ -24,6 +41,8 @@ esp_err_t m9_sdcard_mount(void)
         return err;
     }
 
+    // The card is reached over the SPI bus that m9_board_init() started,
+    // not over a bus of its own.
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot = M9_SPI_HOST;
 
@@ -32,6 +51,7 @@ esp_err_t m9_sdcard_mount(void)
     device.host_id = M9_SPI_HOST;
 
     const esp_vfs_fat_sdmmc_mount_config_t mount = {
+        // Never format: see the note at the top of this file.
         .format_if_mount_failed = false,
         .max_files = MAX_OPEN_FILES,
         .allocation_unit_size = ALLOCATION_UNIT_BYTES,

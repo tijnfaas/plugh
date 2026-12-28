@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Finding a remembered Wi-Fi network in range. See wifi_auto.h.
 
 #include "wifi_auto.h"
 

@@ -1,4 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The web server behind the transfer page. See transfer_server.h.
+//
+// ESP-IDF's HTTP server calls a handler in its own task for every request.
+// The handlers are thin: they check the code, read the names from the
+// address, and leave the work to stories.h. The page itself is one file,
+// transfer_page.html, that the build puts in the firmware.
+//
+// Three things guard the stories:
+//
+//   - Every request that reads or changes something must carry the code that
+//     is on the screen of the M9, in a header. The page asks the user for it.
+//   - Names never become paths here. stories.h refuses a name that is not a
+//     plain story file name.
+//   - An upload is received into a file of its own and only becomes a story
+//     when it has arrived whole.
+//
+// The connection is plain http. Someone who can listen in on the network can
+// read the code; the page is meant for a network the user trusts.
 
 #include "transfer_server.h"
 
@@ -64,6 +83,8 @@ static void make_new_code(void)
     s_status_number++;
 }
 
+// Remembers what the page did last, for the screen of the M9: `what` and
+// the story it was done to.
 static void report_event(const char *what, const char *file_name)
 {
     xSemaphoreTake(s_status_lock, portMAX_DELAY);
@@ -89,6 +110,8 @@ unsigned transfer_server_status(char *code, char *event)
 
 // --- Answers -----------------------------------------------------------------
 
+// Answers a request with a status line, such as "404 Not Found", and a
+// sentence the page shows to the user.
 static esp_err_t answer(httpd_req_t *request, const char *status, const char *text)
 {
     httpd_resp_set_status(request, status);
@@ -192,12 +215,16 @@ static bool receive_to_file(httpd_req_t *request, const char *path)
 
 // --- Handlers ------------------------------------------------------------------
 
+// GET / : the page itself. It needs no code; it holds nothing but the
+// means to ask for one.
 static esp_err_t handle_page(httpd_req_t *request)
 {
     httpd_resp_set_type(request, "text/html; charset=utf-8");
     return httpd_resp_sendstr(request, PAGE);
 }
 
+// GET /api/stories : the list of stories.
+//
 // Sends the stories as JSON: [{"name":"Advent.z5","size":138240,"playing":true}].
 // Names need no escaping: stories_is_valid_name() keeps out every character
 // that would.
@@ -224,6 +251,8 @@ static esp_err_t handle_list(httpd_req_t *request)
     return httpd_resp_sendstr_chunk(request, NULL);
 }
 
+// POST /api/upload?name=<story>, with the file as the body of the request.
+//
 // An upload that is refused before its file has been read leaves that file
 // waiting in the connection. Returning an error makes the server close the
 // connection, instead of taking the file for the next request.
@@ -258,6 +287,7 @@ static esp_err_t handle_upload(httpd_req_t *request)
     return answer_result(request, result);
 }
 
+// POST /api/delete?name=<story> : deletes a story and what was saved for it.
 static esp_err_t handle_delete(httpd_req_t *request)
 {
     if (!has_right_code(request)) {
@@ -276,6 +306,7 @@ static esp_err_t handle_delete(httpd_req_t *request)
     return answer_result(request, result);
 }
 
+// POST /api/rename?name=<story>&to=<new name> : gives a story another name.
 static esp_err_t handle_rename(httpd_req_t *request)
 {
     if (!has_right_code(request)) {

@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Wi-Fi screen. See wifi_screen.h.
+//
+// Looking for networks and connecting each take a few seconds, during which
+// nothing else runs in this task. The screen shows a line of text first, so
+// that the player sees what the M9 is waiting for.
 
 #include "wifi_screen.h"
 
@@ -45,6 +51,7 @@ static void show_progress(const char *text)
 
 // --- The list of networks ----------------------------------------------------
 
+// The number of networks that fit on the screen at the current size of text.
 static int list_rows(void)
 {
     return LINES - FIRST_LIST_ROW - ROWS_BELOW_LIST;
@@ -82,6 +89,8 @@ static const char *label_for(const wifi_network_t *network)
     return "";
 }
 
+// Draws one network on `row`: its name, a label and the strength of its
+// signal. The selected network is drawn as a bar.
 static void draw_network(int row, const wifi_network_t *network, bool selected)
 {
     int signal_column = COLS - SIGNAL_WIDTH - 1;
@@ -103,6 +112,8 @@ static void draw_network(int row, const wifi_network_t *network, bool selected)
     attrset(A_NORMAL);
 }
 
+// Draws the part of the list that fits on the screen, starting with the
+// network `first_shown`. Rows below the last network are emptied.
 static void draw_list(int first_shown, int selected)
 {
     for (int row = 0; row < list_rows(); row++) {

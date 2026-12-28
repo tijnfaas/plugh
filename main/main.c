@@ -94,6 +94,7 @@ static void report(const char *line)
     }
 }
 
+// The reason the processor started, in words, for the status report.
 static const char *reset_reason_name(esp_reset_reason_t reason)
 {
     switch (reason) {
@@ -110,6 +111,7 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
+// Prints one line of the status report about a firmware slot.
 static void print_slot(const char *role, const esp_partition_t *slot)
 {
     if (slot == NULL) {
@@ -142,6 +144,7 @@ static void print_status(void)
 
 // --- Dual boot -------------------------------------------------------------
 
+// The firmware slot of this kind (app0 or app1), or NULL when there is none.
 static const esp_partition_t *find_slot(esp_partition_subtype_t subtype)
 {
     return esp_partition_find_first(ESP_PARTITION_TYPE_APP, subtype, NULL);
@@ -158,6 +161,9 @@ static esp_err_t record_boot_slot(const esp_partition_t *slot)
     return esp_ota_set_boot_partition(slot);
 }
 
+// Records the slot this firmware runs from as the one to start after a
+// restart, so that a restart of PLUGH comes back to PLUGH and not to
+// MeshCore.
 static void record_self_as_boot_slot(void)
 {
     esp_err_t err = record_boot_slot(esp_ota_get_running_partition());
@@ -181,6 +187,7 @@ static void hand_over_to_meshcore(void)
 
 // --- Start-up of the hardware ----------------------------------------------
 
+// Opens the keyboard and reports where it was found. PLUGH goes on without it.
 static void start_keyboard(void)
 {
     esp_err_t err = m9_keyboard_open_bus();
@@ -197,6 +204,7 @@ static void start_keyboard(void)
     }
 }
 
+// Starts the display and the text screen. PLUGH goes on without them.
 static void start_screen(void)
 {
     esp_err_t err = m9_display_init();

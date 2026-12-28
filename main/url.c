@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Reading values from the query part of a web address. See url.h.
+//
+// The values come straight from the network. Everything here is written to
+// refuse what is not properly formed, and never to write beyond a buffer.
 
 #include "url.h"
 

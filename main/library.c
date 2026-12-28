@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The library screen. See library.h for what it does.
+//
+// The list is read from the SD card when the screen opens, and again after
+// the settings screen closes: the transfer page, which is reached through the
+// settings, can add, rename and delete stories.
+//
+// The screen is drawn through curses, like the other screens of PLUGH (see
+// ui.h). Only the list is drawn again after every key; the title and the hint
+// change only when the list itself changes.
 
 #include "library.h"
 
@@ -19,6 +29,7 @@
 
 #define IN_PROGRESS_LABEL   "continue"
 
+// The number of stories that fit on the screen at the current size of text.
 static int list_rows(void)
 {
     return LINES - FIRST_LIST_ROW - ROWS_BELOW_LIST;
@@ -43,6 +54,8 @@ static void display_name(const story_t *story, char *name, size_t name_bytes)
     }
 }
 
+// Draws one story on `row`: its name, and a label when there is a point to
+// continue from. The selected story is drawn as a bar.
 static void draw_story(int row, const story_t *story, bool selected)
 {
     char name[STORY_NAME_BYTES];
@@ -65,6 +78,8 @@ static void draw_story(int row, const story_t *story, bool selected)
     attrset(A_NORMAL);
 }
 
+// Draws the part of the list that fits on the screen, starting with the
+// story `first_shown`. Rows below the last story are emptied.
 static void draw_list(const story_t *stories, size_t count, size_t first_shown, size_t selected)
 {
     for (int row = 0; row < list_rows(); row++) {

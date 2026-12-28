@@ -1,4 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The stories on the SD card. See stories.h.
+//
+// Every name that comes from outside, the name of an upload and the names in
+// a request of the transfer page, passes stories_is_valid_name() before it
+// becomes part of a path. That function is what keeps a request from reaching
+// files outside the games folder.
+//
+// FAT, the file system of the card, has two properties this code works
+// around: renaming does not replace an existing file, and capitals and small
+// letters are the same in a name.
 
 #include "stories.h"
 
@@ -29,6 +40,7 @@ static const char *const STORY_SUFFIXES[] = {
 
 // --- Helpers -----------------------------------------------------------------
 
+// Creates a folder. A folder that already exists counts as created.
 static bool make_folder(const char *path)
 {
     if (mkdir(path, 0775) == 0 || errno == EEXIST) {
@@ -38,12 +50,14 @@ static bool make_folder(const char *path)
     return false;
 }
 
+// True when `path` is a file, not a folder and not missing.
 static bool is_regular_file(const char *path)
 {
     struct stat info;
     return stat(path, &info) == 0 && S_ISREG(info.st_mode);
 }
 
+// True when `text` ends with `suffix`, capitals and small letters being equal.
 static bool ends_with(const char *text, const char *suffix)
 {
     size_t text_length = strlen(text);
@@ -84,12 +98,14 @@ bool stories_is_valid_name(const char *file_name)
     return false;
 }
 
+// True when `path` is a folder.
 static bool is_folder(const char *path)
 {
     struct stat info;
     return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
 }
 
+// Fills `path` with the folder that holds what is saved for a story.
 static void save_folder_path(const char *file_name, char *path)
 {
     snprintf(path, STORY_PATH_BYTES, "%s/%s", SAVES_FOLDER, file_name);
@@ -134,6 +150,7 @@ bool stories_prepare(void)
 
 // --- Listing -----------------------------------------------------------------
 
+// Orders two stories by name for qsort(), capitals and small letters being equal.
 static int compare_stories(const void *left, const void *right)
 {
     const story_t *left_story = left;

@@ -166,6 +166,9 @@ static void write_file(int rows, const uint8_t *body, uint32_t checksum)
     rename(s_new_path, s_path);
 }
 
+// Brings the file up to date with the grid window, when the window has
+// changed since the last time. A story without a grid window gets a file
+// without lines.
 static void save(void)
 {
     window_textgrid_t *grid = find_grid();

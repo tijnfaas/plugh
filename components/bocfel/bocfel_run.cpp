@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Starts the Bocfel interpreter for PLUGH. See include/bocfel_run.h.
+//
+// Bocfel is a Glk program: it does not start by itself but is started by the
+// Glk library, GlkTerm, which first sets up the screen. So starting Bocfel
+// means starting GlkTerm with the story on its command line. What PLUGH
+// wants different from Bocfel's defaults is set here, before that.
 
 #include "bocfel_run.h"
 

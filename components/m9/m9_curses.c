@@ -21,6 +21,9 @@
 #include "m9_textscreen.h"
 
 #define SERIAL_UART             UART_NUM_0
+// How often the keyboard is asked for a key while getch() waits. Short
+// enough that a key press feels immediate, long enough that the processor
+// idles in between.
 #define KEY_POLL_INTERVAL_MS    20
 
 // Bytes that mean something special when they arrive from the serial port.
@@ -53,6 +56,7 @@ static bool s_report_screen_keys;
 
 // --- Drawing -----------------------------------------------------------------
 
+// Translates the attributes of curses to the looks of the text screen.
 static uint8_t screen_looks(chtype looks)
 {
     uint8_t result = M9_TEXT_NORMAL;
@@ -74,6 +78,7 @@ static uint8_t screen_looks(chtype looks)
     return result;
 }
 
+// True when row `y`, column `x` is a cell of the screen.
 static bool on_screen(int y, int x)
 {
     return y >= 0 && y < LINES && x >= 0 && x < COLS;
@@ -91,6 +96,9 @@ static void advance_cursor(void)
     }
 }
 
+// Besides emptying the screen, this takes over the current number of rows
+// and columns of the text screen. PLUGH calls it again after every change of
+// the size of the text; GlkTerm calls it once when it starts.
 WINDOW *m9_curses_initscr(void)
 {
     LINES = m9_textscreen_rows();

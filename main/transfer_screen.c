@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The transfer screen. See transfer_screen.h.
+//
+// The web server runs in a task of its own. This screen starts and stops it,
+// and asks it every half second whether something happened, to show it. The
+// screen itself never touches the stories.
 
 #include "transfer_screen.h"
 
@@ -26,6 +32,8 @@
 // Room for one line of text on the widest screen, including the closing zero.
 #define LINE_BYTES          64
 
+// Draws the whole screen: the address to open, the code to type there, and
+// what the page did last.
 static void draw_screen(const char *code, const char *event)
 {
     char line[LINE_BYTES];

@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Wi-Fi radio. See wifi.h.
+//
+// ESP-IDF's Wi-Fi driver works in the background and reports through events:
+// "disconnected", "got an address". handle_event() receives them in ESP-IDF's
+// event task and passes the outcome of an attempt to connect on to
+// wifi_connect(), which waits for it in the task of the caller. An event
+// group is the mailbox between the two.
+//
+// The driver is told to keep nothing in flash memory; see the note below.
 
 #include "wifi.h"
 
@@ -48,6 +58,7 @@ static uint8_t s_failure_reason;
 static char s_ssid[WIFI_SSID_BYTES];
 static char s_address[WIFI_ADDRESS_BYTES];
 
+// Clears what is known about the connection: there is none.
 static void forget_connection(void)
 {
     s_connected = false;
@@ -186,6 +197,9 @@ int wifi_scan(wifi_network_t *networks, int maximum)
     return count;
 }
 
+// Translates the reason the driver gives for a failed connection to what
+// the player needs to know. Access points report a wrong password in several
+// ways; all of those count as a wrong password.
 static wifi_result_t result_for_reason(uint8_t reason)
 {
     switch (reason) {

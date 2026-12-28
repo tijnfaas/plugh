@@ -1,4 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Starts GlkTerm for PLUGH and lets it come back. See include/glkterm_run.h.
+//
+// GlkTerm is written as a program of its own: it has a main(), and it ends
+// with exit(). In a firmware exit() would stop everything. The build renames
+// both (see CMakeLists.txt): main() becomes glkterm_main(), which
+// glkterm_run() calls, and exit() becomes glkterm_leave(), which jumps back
+// to glkterm_run() so that it can return to its caller.
+//
+// The few switches that PLUGH adds to GlkTerm live here as variables;
+// GlkTerm reads them at the places marked PLUGH in its sources.
 
 #include "glkterm_run.h"
 

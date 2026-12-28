@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The menu of a story. See story_menu.h.
+//
+// The menu is drawn over the screen of the story, from inside the story's own
+// wait for a key: the Menu key arrives while GlkTerm is in getch(). That is
+// why the menu does not set how long getch() waits, and why its caller must
+// have the story draw its screen again afterwards.
 
 #include "story_menu.h"
 
@@ -30,6 +37,7 @@ static const char *const TEXT_SIZE_NAMES[M9_TEXT_SIZE_COUNT] = {
     [M9_TEXT_SIZE_SMALL]  = "Small",
 };
 
+// Draws one line of the menu: its name and, when it has one, its value.
 static void draw_line(menu_line_t line, const char *name, const char *value, bool selected)
 {
     int row = FIRST_LINE_ROW + (int)line;
@@ -40,6 +48,7 @@ static void draw_line(menu_line_t line, const char *name, const char *value, boo
     attrset(A_NORMAL);
 }
 
+// Draws the whole menu. The hint at the bottom depends on the selected line.
 static void draw_menu(const char *title, m9_text_size_t text_size, menu_line_t selected)
 {
     char size_text[16];

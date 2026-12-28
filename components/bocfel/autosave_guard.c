@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Recovery of the autosave after a power failure. See autosave_guard.h.
 
 #include "autosave_guard.h"
 
