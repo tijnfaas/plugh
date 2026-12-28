@@ -54,3 +54,37 @@
  }
  
  // User patches have the form:
+--- a/screen.cpp
++++ b/screen.cpp
+@@ -1807,23 +1807,19 @@
+                     // what I can see, says nothing on this issue. Follow Windows
+                     // Frotz and don’t wrap.
+ 
++                    // PLUGH: Bocfel stops the text at the edge by not
++                    // printing what comes after it. PLUGH prints it all: its
++                    // Glk library keeps what falls beyond the edge, without
++                    // wrapping, and shows it when the window gets wider. So a
++                    // newline is always printed, and a character is printed
++                    // whatever the column.
+                     if (c == UNICODE_LINEFEED) {
+                         if (upperwin->y < upper_window_height) {
+-                            // Glk wraps, so printing a newline when the cursor has
+-                            // already reached the edge of the screen will produce two
+-                            // newlines.
+-                            if (upperwin->x < upper_window_width) {
+-                                xglk_put_char(c);
+-                            }
+-
+-                            // Even if a newline isn’t explicitly printed here
+-                            // (because the cursor is at the edge), setting
+-                            // upperwin->x to 0 will cause the next character to be on
+-                            // the next line because the text will have wrapped.
++                            xglk_put_char(c);
+                             upperwin->x = 0;
+                             upperwin->y++;
+                         }
+-                    } else if (upperwin->x < upper_window_width && upperwin->y < upper_window_height) {
++                    } else if (upperwin->y < upper_window_height) {
+                         upperwin->x++;
+                         xglk_put_char(c);
+                     }

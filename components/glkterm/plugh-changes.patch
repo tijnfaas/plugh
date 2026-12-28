@@ -133,7 +133,60 @@
      clrtoeol();
 --- a/gtw_buf.c
 +++ b/gtw_buf.c
-@@ -506,6 +506,25 @@
+@@ -24,6 +24,7 @@
+ static void final_lines(window_textbuffer_t *dwin, long beg, long end);
+ static long find_style_by_pos(window_textbuffer_t *dwin, long pos);
+ static long find_line_by_pos(window_textbuffer_t *dwin, long pos);
++static void updatetext(window_textbuffer_t *dwin); /* PLUGH: used earlier now */
+ static void set_last_run(window_textbuffer_t *dwin, glui32 style);
+ static void import_input_line(window_textbuffer_t *dwin, void *buf, 
+     int unicode, long len);
+@@ -157,6 +158,15 @@
+     dwin->height = box->bottom - box->top;
+     
+     if (oldwid != dwin->width) {
++        /* PLUGH: the text is broken into lines again, which gives every
++            line another number. Remember by its place in the text which
++            line the player has read up to, to find it back afterwards.
++            GlkTerm itself starts again at the first line, so that the
++            player must page through everything once more. */
++        long seenpos = -1; /* -1: everything has been read */
++        if (dwin->lastseenline < dwin->numlines)
++            seenpos = dwin->lines[dwin->lastseenline].pos;
++
+         /* Set dirty region to the whole (or visible?), and
+             delta should indicate that the whole old region is changed. */
+         if (dwin->dirtybeg == -1) {
+@@ -168,6 +178,28 @@
+             dwin->dirtybeg = 0;
+             dwin->dirtyend = dwin->numchars;
+         }
++
++        /* PLUGH: break the text into lines now, then show the same place
++            as before: the end, or the line read up to. */
++        updatetext(dwin);
++        if (seenpos < 0) {
++            dwin->lastseenline = dwin->numlines;
++            dwin->scrollline = dwin->numlines - dwin->height;
++        }
++        else {
++            dwin->lastseenline = find_line_by_pos(dwin, seenpos);
++            if (dwin->lastseenline < 0)
++                dwin->lastseenline = 0;
++            /* As win_textbuffer_set_paging() does while the player pages. */
++            dwin->scrollline = dwin->lastseenline - 1;
++        }
++        if (dwin->scrollline < 0)
++            dwin->scrollline = 0;
++        if (dwin->scrollline >= dwin->numlines)
++            dwin->scrollpos = dwin->numchars;
++        else
++            dwin->scrollpos = dwin->lines[dwin->scrollline].pos;
++        dwin->drawall = TRUE;
+     }
+     else if (oldhgt != dwin->height) {
+     }
+@@ -506,6 +538,25 @@
          dwin->scrollline = 0;
  }
  
@@ -159,7 +212,7 @@
  static void updatetext(window_textbuffer_t *dwin)
  {
      long drawbeg, drawend;
-@@ -623,6 +642,8 @@
+@@ -623,6 +674,8 @@
              }
          }
      }
@@ -168,7 +221,7 @@
  }
  
  void win_textbuffer_redraw(window_t *win)
-@@ -1360,7 +1381,9 @@
+@@ -1360,7 +1413,9 @@
              val = dwin->scrollline - dwin->height;
              break;
          case gcmd_DownPage:
@@ -179,6 +232,122 @@
              break;
          default:
              val = dwin->scrollline;
+--- a/gtw_grid.c
++++ b/gtw_grid.c
+@@ -40,6 +40,31 @@
+         ll->dirtyend = (px)+1;   \
+     
+ 
++/* PLUGH: a line of a grid keeps what is printed beyond the right edge of
++    the window, up to this many columns, instead of wrapping it to the next
++    line. On a narrow screen a game that lays out its text for a wide one
++    then loses nothing: the rest shows when the window gets wider. A line
++    that has text beyond the edge shows OVERFLOW_MARKER in its last column. */
++#define STORE_WIDTH (80)
++#define OVERFLOW_MARKER ('>')
++
++/* PLUGH: the number of columns a line of a window this wide must hold. */
++static int line_size_for(int width)
++{
++    return ((width > STORE_WIDTH) ? width : STORE_WIDTH) + 1;
++}
++
++/* PLUGH: true when the line holds text beyond the right edge of the window. */
++static int has_overflow(window_textgrid_t *dwin, tgline_t *ln)
++{
++    int ix;
++    for (ix=dwin->width; ix<ln->size; ix++) {
++        if (ln->chars[ix] != ' ')
++            return TRUE;
++    }
++    return FALSE;
++}
++
+ window_textgrid_t *win_textgrid_create(window_t *win)
+ {
+     window_textgrid_t *dwin = (window_textgrid_t *)malloc(sizeof(window_textgrid_t));
+@@ -119,9 +144,9 @@
+         }
+         for (jx=0; jx<newhgt; jx++) {
+             tgline_t *ln = &(dwin->lines[jx]);
+-            if (newwid > ln->size) {
++            if (line_size_for(newwid) > ln->size) { /* PLUGH */
+                 oldval = ln->size;
+-                ln->size = (newwid+1) * 2;
++                ln->size = line_size_for(newwid) * 2;
+                 ln->chars = (char *)realloc(ln->chars, 
+                     ln->size * sizeof(char));
+                 ln->attrs = (unsigned char *)realloc(ln->attrs, 
+@@ -151,7 +176,7 @@
+ 
+     for (jx=beg; jx<end; jx++) {
+         tgline_t *ln = &(dwin->lines[jx]);
+-        ln->size = (linewid+1);
++        ln->size = line_size_for(linewid); /* PLUGH */
+         ln->dirtybeg = -1;
+         ln->dirtyend = -1;
+         ln->chars = (char *)malloc(ln->size * sizeof(char));
+@@ -241,6 +266,13 @@
+             }
+         }
+         
++        /* PLUGH: show that this line goes on beyond the edge. */
++        if (dwin->width > 0 && has_overflow(dwin, ln)) {
++            move(orgy+jx, orgx+dwin->width-1);
++            attrset(A_BOLD);
++            addch(OVERFLOW_MARKER);
++        }
++        
+         ln->dirtybeg = -1;
+         ln->dirtyend = -1;
+     }
+@@ -280,12 +312,10 @@
+     
+     /* Canonicalize the cursor position. That is, the cursor may have been
+         left outside the window area; wrap it if necessary. */
++    /* PLUGH: the cursor does not wrap at the right edge any more; see
++        STORE_WIDTH. */
+     if (dwin->curx < 0)
+         dwin->curx = 0;
+-    else if (dwin->curx >= dwin->width) {
+-        dwin->curx = 0;
+-        dwin->cury++;
+-    }
+     if (dwin->cury < 0)
+         dwin->cury = 0;
+     else if (dwin->cury >= dwin->height)
+@@ -300,7 +330,20 @@
+     
+     ln = &(dwin->lines[dwin->cury]);
+     
+-    setposdirty(dwin, ln, dwin->curx, dwin->cury);
++    if (dwin->curx >= ln->size) {
++        /* PLUGH: beyond what a line keeps; the character is lost. */
++        dwin->curx++;
++        return;
++    }
++    
++    if (dwin->curx < dwin->width) {
++        setposdirty(dwin, ln, dwin->curx, dwin->cury);
++    }
++    else if (dwin->width > 0) {
++        /* PLUGH: kept but not shown; the marker in the last column of the
++            window may have to appear or go. */
++        setposdirty(dwin, ln, dwin->width-1, dwin->cury);
++    }
+     
+     ln->chars[dwin->curx] = ch;
+     ln->attrs[dwin->curx] = win->style;
+@@ -317,7 +360,8 @@
+     
+     for (jx=0; jx<dwin->height; jx++) {
+         tgline_t *ln = &(dwin->lines[jx]);
+-        for (ix=0; ix<dwin->width; ix++) {
++        /* PLUGH: also what the line keeps beyond the edge of the window. */
++        for (ix=0; ix<ln->size; ix++) {
+             ln->chars[ix] = ' ';
+             ln->attrs[ix] = style_Normal;
+         }
 --- a/gtevent.c
 +++ b/gtevent.c
 @@ -17,6 +17,9 @@

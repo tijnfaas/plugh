@@ -4,7 +4,7 @@ GlkTerm is a Glk library for text terminals by Andrew Plotkin, released under
 the MIT licence (see `src/LICENSE`).
 
 The files in `src/` are a copy of GlkTerm 1.0.4 from
-https://github.com/erkyrath/glkterm, with six changes. Each is marked with
+https://github.com/erkyrath/glkterm, with eight changes. Each is marked with
 `PLUGH` in the source, and the exact changes are recorded in
 `plugh-changes.patch`.
 
@@ -26,6 +26,14 @@ https://github.com/erkyrath/glkterm, with six changes. Each is marked with
 - `gtwindow.c`: what the player typed gets a look of its own (`A_INPUT`,
   an addition of the M9's curses subset) instead of bold, so that the M9
   screen can show it in its own colour.
+- `gtw_grid.c`: a grid window keeps what is printed beyond its right edge,
+  up to 80 columns, instead of wrapping it to the next line. A line with
+  text beyond the edge shows `>` in its last column, and the rest appears
+  when the window gets wider. Games that lay out a box or a menu for a wide
+  screen then lose nothing on the narrow screen of the M9.
+- `gtw_buf.c` (second change): when the width of a text window changes,
+  the place the player has read up to is kept. GlkTerm itself starts again
+  at the first line.
 - `gtevent.c`: `glkterm_skip_first_page_breaks()` (see
   `include/glkterm_run.h`) lets the text printed before the first input
   pass without page breaks. PLUGH uses it when a story is resumed.

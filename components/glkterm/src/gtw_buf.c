@@ -24,6 +24,7 @@ chtype win_textbuffer_styleattrs[style_NUMSTYLES];
 static void final_lines(window_textbuffer_t *dwin, long beg, long end);
 static long find_style_by_pos(window_textbuffer_t *dwin, long pos);
 static long find_line_by_pos(window_textbuffer_t *dwin, long pos);
+static void updatetext(window_textbuffer_t *dwin); /* PLUGH: used earlier now */
 static void set_last_run(window_textbuffer_t *dwin, glui32 style);
 static void import_input_line(window_textbuffer_t *dwin, void *buf, 
     int unicode, long len);
@@ -157,6 +158,15 @@ void win_textbuffer_rearrange(window_t *win, grect_t *box)
     dwin->height = box->bottom - box->top;
     
     if (oldwid != dwin->width) {
+        /* PLUGH: the text is broken into lines again, which gives every
+            line another number. Remember by its place in the text which
+            line the player has read up to, to find it back afterwards.
+            GlkTerm itself starts again at the first line, so that the
+            player must page through everything once more. */
+        long seenpos = -1; /* -1: everything has been read */
+        if (dwin->lastseenline < dwin->numlines)
+            seenpos = dwin->lines[dwin->lastseenline].pos;
+
         /* Set dirty region to the whole (or visible?), and
             delta should indicate that the whole old region is changed. */
         if (dwin->dirtybeg == -1) {
@@ -168,6 +178,28 @@ void win_textbuffer_rearrange(window_t *win, grect_t *box)
             dwin->dirtybeg = 0;
             dwin->dirtyend = dwin->numchars;
         }
+
+        /* PLUGH: break the text into lines now, then show the same place
+            as before: the end, or the line read up to. */
+        updatetext(dwin);
+        if (seenpos < 0) {
+            dwin->lastseenline = dwin->numlines;
+            dwin->scrollline = dwin->numlines - dwin->height;
+        }
+        else {
+            dwin->lastseenline = find_line_by_pos(dwin, seenpos);
+            if (dwin->lastseenline < 0)
+                dwin->lastseenline = 0;
+            /* As win_textbuffer_set_paging() does while the player pages. */
+            dwin->scrollline = dwin->lastseenline - 1;
+        }
+        if (dwin->scrollline < 0)
+            dwin->scrollline = 0;
+        if (dwin->scrollline >= dwin->numlines)
+            dwin->scrollpos = dwin->numchars;
+        else
+            dwin->scrollpos = dwin->lines[dwin->scrollline].pos;
+        dwin->drawall = TRUE;
     }
     else if (oldhgt != dwin->height) {
     }

@@ -40,6 +40,31 @@ chtype win_textgrid_styleattrs[style_NUMSTYLES];
         ll->dirtyend = (px)+1;   \
     
 
+/* PLUGH: a line of a grid keeps what is printed beyond the right edge of
+    the window, up to this many columns, instead of wrapping it to the next
+    line. On a narrow screen a game that lays out its text for a wide one
+    then loses nothing: the rest shows when the window gets wider. A line
+    that has text beyond the edge shows OVERFLOW_MARKER in its last column. */
+#define STORE_WIDTH (80)
+#define OVERFLOW_MARKER ('>')
+
+/* PLUGH: the number of columns a line of a window this wide must hold. */
+static int line_size_for(int width)
+{
+    return ((width > STORE_WIDTH) ? width : STORE_WIDTH) + 1;
+}
+
+/* PLUGH: true when the line holds text beyond the right edge of the window. */
+static int has_overflow(window_textgrid_t *dwin, tgline_t *ln)
+{
+    int ix;
+    for (ix=dwin->width; ix<ln->size; ix++) {
+        if (ln->chars[ix] != ' ')
+            return TRUE;
+    }
+    return FALSE;
+}
+
 window_textgrid_t *win_textgrid_create(window_t *win)
 {
     window_textgrid_t *dwin = (window_textgrid_t *)malloc(sizeof(window_textgrid_t));
@@ -119,9 +144,9 @@ void win_textgrid_rearrange(window_t *win, grect_t *box)
         }
         for (jx=0; jx<newhgt; jx++) {
             tgline_t *ln = &(dwin->lines[jx]);
-            if (newwid > ln->size) {
+            if (line_size_for(newwid) > ln->size) { /* PLUGH */
                 oldval = ln->size;
-                ln->size = (newwid+1) * 2;
+                ln->size = line_size_for(newwid) * 2;
                 ln->chars = (char *)realloc(ln->chars, 
                     ln->size * sizeof(char));
                 ln->attrs = (unsigned char *)realloc(ln->attrs, 
@@ -151,7 +176,7 @@ static void init_lines(window_textgrid_t *dwin, int beg, int end, int linewid)
 
     for (jx=beg; jx<end; jx++) {
         tgline_t *ln = &(dwin->lines[jx]);
-        ln->size = (linewid+1);
+        ln->size = line_size_for(linewid); /* PLUGH */
         ln->dirtybeg = -1;
         ln->dirtyend = -1;
         ln->chars = (char *)malloc(ln->size * sizeof(char));
@@ -241,6 +266,13 @@ static void updatetext(window_textgrid_t *dwin, int drawall)
             }
         }
         
+        /* PLUGH: show that this line goes on beyond the edge. */
+        if (dwin->width > 0 && has_overflow(dwin, ln)) {
+            move(orgy+jx, orgx+dwin->width-1);
+            attrset(A_BOLD);
+            addch(OVERFLOW_MARKER);
+        }
+        
         ln->dirtybeg = -1;
         ln->dirtyend = -1;
     }
@@ -280,12 +312,10 @@ void win_textgrid_putchar(window_t *win, char ch)
     
     /* Canonicalize the cursor position. That is, the cursor may have been
         left outside the window area; wrap it if necessary. */
+    /* PLUGH: the cursor does not wrap at the right edge any more; see
+        STORE_WIDTH. */
     if (dwin->curx < 0)
         dwin->curx = 0;
-    else if (dwin->curx >= dwin->width) {
-        dwin->curx = 0;
-        dwin->cury++;
-    }
     if (dwin->cury < 0)
         dwin->cury = 0;
     else if (dwin->cury >= dwin->height)
@@ -300,7 +330,20 @@ void win_textgrid_putchar(window_t *win, char ch)
     
     ln = &(dwin->lines[dwin->cury]);
     
-    setposdirty(dwin, ln, dwin->curx, dwin->cury);
+    if (dwin->curx >= ln->size) {
+        /* PLUGH: beyond what a line keeps; the character is lost. */
+        dwin->curx++;
+        return;
+    }
+    
+    if (dwin->curx < dwin->width) {
+        setposdirty(dwin, ln, dwin->curx, dwin->cury);
+    }
+    else if (dwin->width > 0) {
+        /* PLUGH: kept but not shown; the marker in the last column of the
+            window may have to appear or go. */
+        setposdirty(dwin, ln, dwin->width-1, dwin->cury);
+    }
     
     ln->chars[dwin->curx] = ch;
     ln->attrs[dwin->curx] = win->style;
@@ -317,7 +360,8 @@ void win_textgrid_clear(window_t *win)
     
     for (jx=0; jx<dwin->height; jx++) {
         tgline_t *ln = &(dwin->lines[jx]);
-        for (ix=0; ix<dwin->width; ix++) {
+        /* PLUGH: also what the line keeps beyond the edge of the window. */
+        for (ix=0; ix<ln->size; ix++) {
             ln->chars[ix] = ' ';
             ln->attrs[ix] = style_Normal;
         }
