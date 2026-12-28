@@ -49,7 +49,7 @@ static chtype s_looks;
 static int s_wait_milliseconds = -1;
 
 static m9_special_key_handler_t s_special_key_handler;
-static bool s_report_map_key;
+static bool s_report_screen_keys;
 
 // --- Drawing -----------------------------------------------------------------
 
@@ -191,9 +191,9 @@ void m9_input_set_special_key_handler(m9_special_key_handler_t handler)
     s_special_key_handler = handler;
 }
 
-void m9_input_report_map_key(bool report)
+void m9_input_report_screen_keys(bool report)
 {
-    s_report_map_key = report;
+    s_report_screen_keys = report;
 }
 
 // Translates a key of the M9 keyboard to the value getch() returns for it.
@@ -208,7 +208,9 @@ static int translate_keyboard_key(uint8_t code)
     case M9_KEY_RIGHT:          return KEY_RIGHT;
     case M9_KEY_UP:             return KEY_UP;
     case M9_KEY_DOWN:           return KEY_DOWN;
-    case M9_KEY_MAP:            return s_report_map_key ? KEY_M9_MAP : ERR;
+    case M9_KEY_MESSAGE:        return s_report_screen_keys ? KEY_M9_MENU : ERR;
+    case M9_KEY_BACK:           return s_report_screen_keys ? KEY_M9_BACK : ERR;
+    case M9_KEY_HOME:           return s_report_screen_keys ? KEY_M9_HOME : ERR;
     default:
         break;
     }

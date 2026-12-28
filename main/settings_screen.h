@@ -5,11 +5,11 @@
 
 #pragma once
 
-// Shows the settings and returns when the player leaves the screen. Up and
-// Down move between the settings. Left and Right change the size of the
-// text and the colours; a change shows at once and is remembered (see
-// settings.h). Enter on Wi-Fi or Transfer opens that screen. The Map key
-// leaves, and so does Enter on the other settings.
+// Shows the settings and returns when the player leaves the screen with
+// the Back, Home or Menu key. Up and Down move between the settings. Left
+// and Right change the size of the text and the colours; a change shows at
+// once and is remembered (see settings.h). Enter on Wi-Fi or Transfer opens
+// that screen.
 //
 // The size of the text may have changed on return: redraw the whole screen.
 void settings_screen_show(void);

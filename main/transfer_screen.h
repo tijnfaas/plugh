@@ -5,10 +5,12 @@
 
 #pragma once
 
+#include "ui.h"
+
 // Starts the transfer page, shows how to reach it, and stops the page when
-// the player leaves with the Map key. Tells the player to connect first
-// when there is no Wi-Fi connection.
+// the player leaves with the Back or the Home key; returns which. Tells
+// the player to connect first when there is no Wi-Fi connection.
 //
 // Redraw the whole screen on return. The stories on the card may have
 // changed.
-void transfer_screen_show(void);
+ui_left_t transfer_screen_show(void);

@@ -35,23 +35,12 @@ static int s_network_count;
 
 // --- Messages ----------------------------------------------------------------
 
-// Shows one or two lines of text below the title. Pass "" for no second line.
-static void show_message(const char *first_line, const char *second_line, const char *hint)
+// Shows a line of text below the title while something takes a moment.
+static void show_progress(const char *text)
 {
-    ui_draw_frame(SCREEN_TITLE, "", hint);
-    ui_put_text(MESSAGE_ROW, 1, first_line);
-    ui_put_text(MESSAGE_ROW + 1, 1, second_line);
+    ui_draw_frame(SCREEN_TITLE, "", "");
+    ui_put_text(MESSAGE_ROW, 1, text);
     refresh();
-}
-
-// Shows a message and waits until the player presses Enter or Map.
-static void show_message_and_wait(const char *first_line, const char *second_line)
-{
-    show_message(first_line, second_line, "Enter: back");
-    int key;
-    do {
-        key = getch();
-    } while (key != UI_KEY_ENTER && key != KEY_M9_MAP);
 }
 
 // --- The list of networks ----------------------------------------------------
@@ -143,31 +132,41 @@ static void draw_password(const char *password)
     move(PASSWORD_ROW, 1 + (int)strlen(shown));
 }
 
+// How asking for a password ended.
+typedef enum {
+    PASSWORD_TYPED,
+    PASSWORD_CANCELLED,     // with the Back key
+    PASSWORD_LEFT_HOME,     // with the Home key
+} password_answer_t;
+
 // Asks for the password of a network. The password is shown while typing:
 // on this small keyboard that prevents mistakes, and the screen is easy to
 // keep out of sight. Fills `password`, a buffer of WIFI_PASSWORD_BYTES.
-// Returns false when the player cancels with the Map key.
-static bool ask_password(const char *ssid, char *password)
+static password_answer_t ask_password(const char *ssid, char *password)
 {
     char question[LINE_BYTES];
     snprintf(question, sizeof(question), "Password for %s:", ssid);
 
-    ui_draw_frame(SCREEN_TITLE, "", "Enter: connect   Map: cancel");
+    ui_draw_frame(SCREEN_TITLE, "", "Enter: connect   Back: cancel");
     ui_put_text(MESSAGE_ROW, 1, question);
 
     size_t length = 0;
     password[0] = '\0';
     curs_set(1);
 
-    bool accepted = false;
+    password_answer_t answer;
     while (true) {
         draw_password(password);
         int key = getch();
 
         if (key == UI_KEY_ENTER) {
-            accepted = true;
+            answer = PASSWORD_TYPED;
             break;
-        } else if (key == KEY_M9_MAP) {
+        } else if (key == KEY_M9_BACK) {
+            answer = PASSWORD_CANCELLED;
+            break;
+        } else if (key == KEY_M9_HOME) {
+            answer = PASSWORD_LEFT_HOME;
             break;
         } else if (key == KEY_BACKSPACE) {
             if (length > 0) {
@@ -182,61 +181,61 @@ static bool ask_password(const char *ssid, char *password)
     }
 
     curs_set(0);
-    return accepted;
+    return answer;
 }
 
 // --- Connecting ----------------------------------------------------------------
 
 // Connects to a network, asking for its password when it is not remembered,
-// and tells the player how that went.
-static void connect_to(const wifi_network_t *network)
+// and tells the player how that went. Returns how the player left: back to
+// the list of networks, or home.
+static ui_left_t connect_to(const wifi_network_t *network)
 {
     char password[WIFI_PASSWORD_BYTES] = "";
     bool remembered = false;
 
     if (network->secured) {
         remembered = wifi_store_find(network->ssid, password);
-        if (!remembered && !ask_password(network->ssid, password)) {
-            return;
+        if (!remembered) {
+            password_answer_t answer = ask_password(network->ssid, password);
+            if (answer != PASSWORD_TYPED) {
+                return (answer == PASSWORD_LEFT_HOME) ? UI_LEFT_HOME : UI_LEFT_BACK;
+            }
         }
     }
 
     char line[LINE_BYTES];
     snprintf(line, sizeof(line), "Connecting to %s...", network->ssid);
-    show_message(line, "", "");
+    show_progress(line);
 
     switch (wifi_connect(network->ssid, password)) {
     case WIFI_RESULT_CONNECTED:
         wifi_store_remember(network->ssid, password);
         snprintf(line, sizeof(line), "Address: %s", wifi_address());
-        show_message_and_wait("Connected.", line);
-        break;
+        return ui_show_message(SCREEN_TITLE, "Connected.", line);
     case WIFI_RESULT_WRONG_PASSWORD:
         if (remembered) {
             // Ask again next time, instead of failing with the same one.
             wifi_store_forget(network->ssid);
-            show_message_and_wait("The saved password is not right.",
-                                  "Choose the network again to type it.");
-        } else {
-            show_message_and_wait("The password is not right.", "");
+            return ui_show_message(SCREEN_TITLE, "The saved password is not right.",
+                                   "Choose the network again to type it.");
         }
-        break;
+        return ui_show_message(SCREEN_TITLE, "The password is not right.", "");
     case WIFI_RESULT_NOT_FOUND:
-        show_message_and_wait("The network is out of range.", "");
-        break;
+        return ui_show_message(SCREEN_TITLE, "The network is out of range.", "");
     default:
-        show_message_and_wait("Could not connect.", "");
-        break;
+        return ui_show_message(SCREEN_TITLE, "Could not connect.", "");
     }
 }
 
 // Forgets the password of a network, and leaves the network when PLUGH is
 // connected to it. Does nothing for a network that is not remembered.
-static void forget(const wifi_network_t *network)
+// Returns how the player left the message about it.
+static ui_left_t forget(const wifi_network_t *network)
 {
     char password[WIFI_PASSWORD_BYTES];
     if (!wifi_store_find(network->ssid, password)) {
-        return;
+        return UI_LEFT_BACK;
     }
 
     if (wifi_is_connected() && strcmp(wifi_connected_ssid(), network->ssid) == 0) {
@@ -246,26 +245,24 @@ static void forget(const wifi_network_t *network)
 
     char line[LINE_BYTES];
     snprintf(line, sizeof(line), "Forgot %s.", network->ssid);
-    show_message_and_wait(line, "");
+    return ui_show_message(SCREEN_TITLE, line, "");
 }
 
 // --- The screen ----------------------------------------------------------------
 
-void wifi_screen_show(void)
+ui_left_t wifi_screen_show(void)
 {
     curs_set(0);
     timeout(-1);
-    m9_input_report_map_key(true);
+    m9_input_report_screen_keys(true);
 
-    show_message("Looking for networks...", "", "");
+    show_progress("Looking for networks...");
     s_network_count = wifi_scan(s_networks, NETWORKS_MAXIMUM);
     if (s_network_count < 0) {
-        show_message_and_wait("Wi-Fi could not be started.", "");
-        return;
+        return ui_show_message(SCREEN_TITLE, "Wi-Fi could not be started.", "");
     }
     if (s_network_count == 0) {
-        show_message_and_wait("No networks found.", "");
-        return;
+        return ui_show_message(SCREEN_TITLE, "No networks found.", "");
     }
 
     int selected = 0;
@@ -274,7 +271,7 @@ void wifi_screen_show(void)
 
     while (true) {
         if (frame_needed) {
-            ui_draw_frame(SCREEN_TITLE, "", "Enter: connect  Bksp: forget  Map: back");
+            ui_draw_frame(SCREEN_TITLE, "", "Enter: join  Bksp: forget  Back: return");
             frame_needed = false;
         }
 
@@ -288,17 +285,20 @@ void wifi_screen_show(void)
         draw_list(first_shown, selected);
 
         int key = getch();
-        if (key == KEY_M9_MAP) {
-            break;
+        if (key == KEY_M9_BACK) {
+            return UI_LEFT_BACK;
+        } else if (key == KEY_M9_HOME) {
+            return UI_LEFT_HOME;
         } else if (key == KEY_UP) {
             selected = (selected == 0) ? s_network_count - 1 : selected - 1;
         } else if (key == KEY_DOWN) {
             selected = (selected + 1) % s_network_count;
-        } else if (key == UI_KEY_ENTER) {
-            connect_to(&s_networks[selected]);
-            frame_needed = true;
-        } else if (key == KEY_BACKSPACE) {
-            forget(&s_networks[selected]);
+        } else if (key == UI_KEY_ENTER || key == KEY_BACKSPACE) {
+            const wifi_network_t *network = &s_networks[selected];
+            ui_left_t left = (key == UI_KEY_ENTER) ? connect_to(network) : forget(network);
+            if (left == UI_LEFT_HOME) {
+                return UI_LEFT_HOME;
+            }
             frame_needed = true;
         }
     }

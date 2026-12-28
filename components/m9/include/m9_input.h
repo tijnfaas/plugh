@@ -19,11 +19,8 @@ typedef void (*m9_special_key_handler_t)(uint8_t code);
 // Sets the function that receives those keys. Pass NULL for none.
 void m9_input_set_special_key_handler(m9_special_key_handler_t handler);
 
-// Chooses what happens with the Map key. When `report` is true getch()
-// returns it as KEY_M9_MAP (see curses.h); otherwise it goes to the special
-// key handler like the other keys without a meaning as text.
-void m9_input_report_map_key(bool report);
-
-#ifdef __cplusplus
-}
-#endif
+// Chooses what happens with the Menu, Back and Home keys. When `report` is
+// true getch() returns them as KEY_M9_MENU, KEY_M9_BACK and KEY_M9_HOME (see
+// curses.h), for a screen that handles them itself. Otherwise they go to
+// the special key handler, like the other keys without a meaning as text.
+void m9_input_report_screen_keys(bool report);

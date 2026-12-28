@@ -17,7 +17,10 @@
 #define M9_KEY_ENTER            0x0D
 #define M9_KEY_CHAT             0x81
 #define M9_KEY_HOME             0x82
+#define M9_KEY_MESSAGE          0x83   // speech balloon with lines
+#define M9_KEY_LOCATION         0x84   // location pin
 #define M9_KEY_MAP              0x85
+#define M9_KEY_BACK             0x86   // bent arrow
 #define M9_KEY_BACKSPACE_LONG   0x89
 #define M9_KEY_LEFT             0xB4
 #define M9_KEY_UP               0xB5

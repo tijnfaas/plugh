@@ -24,25 +24,11 @@
 // Room for one line of text on the widest screen, including the closing zero.
 #define LINE_BYTES          64
 
-// Shows a message and waits until the player presses Enter or Map.
-static void show_message_and_wait(const char *first_line, const char *second_line)
-{
-    ui_draw_frame(SCREEN_TITLE, "", "Enter: back");
-    ui_put_text(INTRO_ROW, 1, first_line);
-    ui_put_text(INTRO_ROW + 1, 1, second_line);
-
-    timeout(-1);
-    int key;
-    do {
-        key = getch();
-    } while (key != UI_KEY_ENTER && key != KEY_M9_MAP);
-}
-
 static void draw_screen(const char *code, const char *event)
 {
     char line[LINE_BYTES];
 
-    ui_draw_frame(SCREEN_TITLE, "", "Map: stop and go back");
+    ui_draw_frame(SCREEN_TITLE, "", "Back: stop and return");
     ui_put_text(INTRO_ROW, 1, "Open in a browser on this network:");
 
     snprintf(line, sizeof(line), "http://%s", wifi_address());
@@ -60,18 +46,17 @@ static void draw_screen(const char *code, const char *event)
     attrset(A_NORMAL);
 }
 
-void transfer_screen_show(void)
+ui_left_t transfer_screen_show(void)
 {
     curs_set(0);
-    m9_input_report_map_key(true);
+    m9_input_report_screen_keys(true);
 
     if (!wifi_is_connected()) {
-        show_message_and_wait("There is no Wi-Fi connection.", "Connect first, under Wi-Fi.");
-        return;
+        return ui_show_message(SCREEN_TITLE, "There is no Wi-Fi connection.",
+                               "Connect first, under Wi-Fi.");
     }
     if (!transfer_server_start()) {
-        show_message_and_wait("The transfer page could not be", "started.");
-        return;
+        return ui_show_message(SCREEN_TITLE, "The transfer page could not be", "started.");
     }
 
     char code[TRANSFER_CODE_BYTES];
@@ -80,10 +65,16 @@ void transfer_screen_show(void)
     draw_screen(code, event);
 
     // Wake up regularly to show what the page did.
+    ui_left_t left;
     timeout(REFRESH_INTERVAL_MS);
     while (true) {
         int key = getch();
-        if (key == KEY_M9_MAP) {
+        if (key == KEY_M9_BACK) {
+            left = UI_LEFT_BACK;
+            break;
+        }
+        if (key == KEY_M9_HOME) {
+            left = UI_LEFT_HOME;
             break;
         }
 
@@ -96,4 +87,5 @@ void transfer_screen_show(void)
     timeout(-1);
 
     transfer_server_stop();
+    return left;
 }

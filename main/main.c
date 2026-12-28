@@ -12,7 +12,8 @@
 //   - The state of a story is saved every time it waits for input. After
 //     switching off, or a visit to MeshCore, play continues where it stopped.
 //   - The Home key leaves the story for the library.
-//   - The Map key changes the size of the text of the story.
+//   - The Menu key (the speech balloon with lines) opens the menu of the
+//     story: the size of its text, and the way to the library.
 //   - The Chat key hands over to MeshCore (app0), which then runs until the
 //     device is switched off and on again.
 //
@@ -216,13 +217,25 @@ static void handle_special_key(uint8_t code)
 {
     if (code == M9_KEY_CHAT) {
         hand_over_to_meshcore();
+        return;
     }
-    if (code == M9_KEY_MAP && session_is_playing()) {
-        session_next_text_size();
-    }
+
+    // The other keys with a function only arrive here while a story is
+    // being played; the screens of PLUGH handle them themselves. The state
+    // of the story was saved when it started waiting for a key, so leaving
+    // loses nothing. The restart ends in the library.
+    bool leave = false;
     if (code == M9_KEY_HOME && session_is_playing()) {
-        // The state of the story was saved when it started waiting for
-        // this key. The restart ends in the library.
+        leave = true;
+    } else if (code == M9_KEY_MESSAGE && session_is_playing()) {
+        leave = session_show_story_menu();
+    } else {
+        // Shows the code of a key in the serial monitor, which is how the
+        // codes of the keys of the M9 are found.
+        printf("Key 0x%02X has no function here.\n", code);
+    }
+
+    if (leave) {
         session_leave_story();
         esp_restart();
     }

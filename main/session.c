@@ -3,6 +3,7 @@
 #include "session.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "bocfel_run.h"
 #include "curses.h"
@@ -10,6 +11,7 @@
 #include "m9_textscreen.h"
 #include "settings.h"
 #include "stories.h"
+#include "story_menu.h"
 #include "wifi.h"
 
 static bool s_playing;
@@ -18,6 +20,10 @@ static bool s_playing;
 // size of its text.
 static char s_story_settings_path[STORY_PATH_BYTES];
 static m9_text_size_t s_text_size;
+
+// The name of that story as the player knows it: its file name without the
+// ending.
+static char s_story_title[STORY_NAME_BYTES];
 
 bool session_is_playing(void)
 {
@@ -38,16 +44,26 @@ static void apply_text_size(m9_text_size_t size)
     initscr();
 }
 
-void session_next_text_size(void)
+bool session_show_story_menu(void)
 {
     if (!s_playing) {
-        return;
+        return false;
     }
 
-    m9_text_size_t size = (m9_text_size_t)(((int)s_text_size + 1) % M9_TEXT_SIZE_COUNT);
-    settings_set_story_text_size(s_story_settings_path, size);
-    apply_text_size(size);
+    m9_text_size_t size = s_text_size;
+    story_menu_choice_t choice = story_menu_show(s_story_title, &size);
+    if (size != s_text_size) {
+        s_text_size = size;
+        settings_set_story_text_size(s_story_settings_path, size);
+    }
+    if (choice == STORY_MENU_LEAVE) {
+        return true;
+    }
+
+    // The menu was drawn over the story, and the size of the screen may be
+    // another: the story lays out its screen again.
     bocfel_screen_size_changed();
+    return false;
 }
 
 void session_run(void)
@@ -66,6 +82,12 @@ void session_run(void)
     stories_autosave_path(story, autosave_path);
     if (!stories_save_folder(story, save_folder)) {
         printf("Playing %s without a place to save.\n", story);
+    }
+
+    snprintf(s_story_title, sizeof(s_story_title), "%s", story);
+    char *dot = strrchr(s_story_title, '.');
+    if (dot != NULL && dot != s_story_title) {
+        *dot = '\0';
     }
 
     // A story can have a size of text of its own.

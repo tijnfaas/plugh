@@ -63,11 +63,11 @@ static void draw_setting(setting_t setting, const char *name, const char *value,
 
 static void draw_screen(setting_t selected)
 {
-    const char *hint = "Left/Right: change   Enter: back";
+    const char *hint = "Left/Right: change   Back: return";
     if (selected == SETTING_WIFI) {
-        hint = "Enter: networks   Map: back";
+        hint = "Enter: networks   Back: return";
     } else if (selected == SETTING_TRANSFER) {
-        hint = "Enter: open   Map: back";
+        hint = "Enter: open   Back: return";
     }
     ui_draw_frame("Settings", "", hint);
 
@@ -113,21 +113,25 @@ void settings_screen_show(void)
 
     curs_set(0);
     timeout(-1);
-    m9_input_report_map_key(true);
+    m9_input_report_screen_keys(true);
 
     while (true) {
         draw_screen(selected);
         int key = getch();
 
-        if (key == KEY_M9_MAP) {
-            break;
+        if (key == KEY_M9_BACK || key == KEY_M9_HOME || key == KEY_M9_MENU) {
+            // The library is one step back, and it is home. The key that
+            // opened this screen closes it too.
+            return;
         } else if (key == UI_KEY_ENTER) {
+            ui_left_t left = UI_LEFT_BACK;
             if (selected == SETTING_WIFI) {
-                wifi_screen_show();
+                left = wifi_screen_show();
             } else if (selected == SETTING_TRANSFER) {
-                transfer_screen_show();
-            } else {
-                break;
+                left = transfer_screen_show();
+            }
+            if (left == UI_LEFT_HOME) {
+                return;
             }
         } else if (key == KEY_UP || key == KEY_DOWN) {
             int step = (key == KEY_DOWN) ? 1 : SETTING_COUNT - 1;

@@ -65,9 +65,12 @@ extern int COLS;
 #define KEY_ENTER       0x157
 #define KEY_END         0x168
 #define KEY_HELP        0x16B
-// Not part of curses: the Map key of the M9. getch() only returns it after
-// m9_input_report_map_key(true); see m9_input.h.
-#define KEY_M9_MAP      0x1F0
+// Not part of curses: keys of the M9 with which the player moves between
+// screens. getch() only returns them after m9_input_report_screen_keys(true);
+// see m9_input.h.
+#define KEY_M9_MENU     0x1F0   // the key with the speech balloon with lines
+#define KEY_M9_BACK     0x1F1   // the key with the bent arrow
+#define KEY_M9_HOME     0x1F2   // the key with the house
 
 // Starting and stopping. The settings functions exist for programs that
 // call them; this screen has only one way of working.

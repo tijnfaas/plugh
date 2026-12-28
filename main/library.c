@@ -99,10 +99,10 @@ static void draw_frame(size_t story_count)
     if (story_count == 0) {
         ui_put_text(FIRST_LIST_ROW, 1, "There are no stories on the M9.");
         ui_put_text(FIRST_LIST_ROW + 2, 1, "Add them from a browser:");
-        ui_put_text(FIRST_LIST_ROW + 3, 1, "Map, then Wi-Fi and Transfer.");
-        ui_draw_hint("Map: menu  Chat: MeshCore");
+        ui_put_text(FIRST_LIST_ROW + 3, 1, "Menu, then Wi-Fi and Transfer.");
+        ui_draw_hint("Menu: settings  Chat: MeshCore");
     } else {
-        ui_draw_hint("Enter: play  Map: menu  Chat: MeshCore");
+        ui_draw_hint("Enter: play   Menu: settings");
     }
 }
 
@@ -117,7 +117,7 @@ void library_choose(char *file_name)
     curs_set(0);
     draw_frame(count);
     timeout(-1);
-    m9_input_report_map_key(true);
+    m9_input_report_screen_keys(true);
 
     while (true) {
         if (count > 0) {
@@ -133,7 +133,7 @@ void library_choose(char *file_name)
 
         int key = getch();
 
-        if (key == KEY_M9_MAP) {
+        if (key == KEY_M9_MENU) {
             settings_screen_show();
             // The transfer page may have changed the stories: read them again.
             free(stories);
@@ -143,7 +143,7 @@ void library_choose(char *file_name)
             curs_set(0);
             draw_frame(count);
         } else if (count == 0) {
-            // Nothing to choose from; only the Map key does something.
+            // Nothing to choose from; only the Menu key does something.
         } else if (key == UI_KEY_ENTER) {
             break;
         } else if (key == KEY_UP) {
@@ -155,7 +155,7 @@ void library_choose(char *file_name)
         }
     }
 
-    m9_input_report_map_key(false);
+    m9_input_report_screen_keys(false);
     curs_set(1);
     strcpy(file_name, stories[selected].file_name);
     free(stories);

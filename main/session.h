@@ -20,8 +20,12 @@ bool session_is_playing(void);
 // starts in the library. The story itself keeps its point to continue from.
 void session_leave_story(void);
 
-// Changes the text of the story that is being played to the next size:
-// large, medium, small, and large again. The story lays out its screen
-// anew, and the size is remembered for this story. Call this from the task
-// session_run() runs in. Does nothing when no story is being played.
-void session_next_text_size(void);
+// Shows the menu of the story that is being played, in which the player
+// changes the size of its text or leaves for the library. The size is
+// remembered for this story. Returns true when the player wants to leave
+// the story; call session_leave_story() and restart the firmware then.
+// Otherwise the story draws its screen again and goes on.
+//
+// Call this from the task session_run() runs in. Does nothing, and returns
+// false, when no story is being played.
+bool session_show_story_menu(void);
