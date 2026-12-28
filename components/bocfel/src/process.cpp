@@ -337,9 +337,10 @@ void process_instructions()
         handled_autosave = true;
 
         if (do_restore(savetype, saveopcode)) {
-            if (savetype == SaveType::Autosave) {
-                show_message("Continuing last session from autosave");
-            }
+            // PLUGH: Bocfel says "Continuing last session from autosave"
+            // here, in a window of two lines at the bottom of the screen.
+            // On the M9 a story always continues where it stopped, so the
+            // message tells nothing new and the screen is too small for it.
             throw Operation::Restore(saveopcode);
         }
     }

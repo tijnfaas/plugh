@@ -13,7 +13,7 @@ set(bocfel_sources
     src/sound.cpp src/stack.cpp src/stash.cpp src/unicode.cpp src/util.cpp
     src/zterp.cpp src/glkstart.cpp src/glkautosave.cpp)
 
-idf_component_register(SRCS ${bocfel_sources} "bocfel_run.cpp"
+idf_component_register(SRCS ${bocfel_sources} "bocfel_run.cpp" "autosave_guard.c"
                     INCLUDE_DIRS "include"
                     PRIV_INCLUDE_DIRS "src"
                     PRIV_REQUIRES glkterm

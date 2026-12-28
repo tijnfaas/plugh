@@ -19,6 +19,7 @@
 
 extern int glkterm_skip_paging_once; /* PLUGH: defined in glkterm_run.c */
 extern int glkterm_size_changed; /* PLUGH: defined in glkterm_run.c */
+extern void glkterm_grid_keeper_before_input(void); /* PLUGH: defined in grid_keeper.c */
 
 /* A pointer to the place where the pending glk_select() will store its
     event. When not inside a glk_select() call, this will be NULL. */
@@ -54,6 +55,10 @@ void glk_select(event_t *event)
     curevent = event;
     gli_event_clearevent(curevent);
     
+    /* PLUGH: keeps the grid window in a file (see glkterm_keep_grid() in
+        glkterm_run.h). */
+    glkterm_grid_keeper_before_input();
+
     gli_windows_update();
     /* PLUGH: the caller of glkterm_run() can ask to skip the page breaks
         in the text printed before the first input (see glkterm_run.h). */

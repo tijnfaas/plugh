@@ -54,6 +54,22 @@
  }
  
  // User patches have the form:
+--- a/process.cpp
++++ b/process.cpp
+@@ -337,9 +337,10 @@
+         handled_autosave = true;
+ 
+         if (do_restore(savetype, saveopcode)) {
+-            if (savetype == SaveType::Autosave) {
+-                show_message("Continuing last session from autosave");
+-            }
++            // PLUGH: Bocfel says "Continuing last session from autosave"
++            // here, in a window of two lines at the bottom of the screen.
++            // On the M9 a story always continues where it stopped, so the
++            // message tells nothing new and the screen is too small for it.
+             throw Operation::Restore(saveopcode);
+         }
+     }
 --- a/screen.cpp
 +++ b/screen.cpp
 @@ -1807,23 +1807,19 @@
@@ -88,3 +104,56 @@
                          upperwin->x++;
                          xglk_put_char(c);
                      }
+--- a/stack.cpp
++++ b/stack.cpp
+@@ -1335,6 +1335,11 @@
+     return true;
+ }
+ 
++// PLUGH: the ending of the name of the file a new autosave is written to.
++// The same as AUTOSAVE_NEW_SUFFIX in PLUGH's autosave_guard.h, which finds
++// the file back after a power failure.
++#define PLUGH_AUTOSAVE_NEW_SUFFIX ".new"
++
+ static std::shared_ptr<IO> open_savefile(SaveType savetype, IO::Mode mode)
+ {
+     std::optional<std::string> filename;
+@@ -1344,6 +1349,13 @@
+         if (!filename.has_value()) {
+             return nullptr;
+         }
++
++        // PLUGH: a new autosave is written to a file of its own, so that
++        // the old one stays whole until the new one is complete. do_save()
++        // puts it in place.
++        if (mode == IO::Mode::WriteOnly) {
++            *filename += PLUGH_AUTOSAVE_NEW_SUFFIX;
++        }
+     }
+ 
+     try {
+@@ -1375,6 +1387,24 @@
+         return false;
+     }
+ 
++    // PLUGH: the new autosave is complete. Close it, then put it in the
++    // place of the old one. Renaming does not replace a file on every file
++    // system, so the old one goes first; if the power fails in between,
++    // the new file is still there under its own name.
++    if (savetype == SaveType::Autosave || savetype == SaveType::AutosaveLib) {
++        savefile.reset();
++
++        auto autosave_name = zterp_os_autosave_name();
++        if (!autosave_name.has_value()) {
++            return false;
++        }
++        std::string new_name = *autosave_name + PLUGH_AUTOSAVE_NEW_SUFFIX;
++        std::remove(autosave_name->c_str());
++        if (std::rename(new_name.c_str(), autosave_name->c_str()) != 0) {
++            return false;
++        }
++    }
++
+ #ifdef ZTERP_GLK
+     if (savetype == SaveType::AutosaveLib) {
+         if (!glkautosave_library_autosave()) {

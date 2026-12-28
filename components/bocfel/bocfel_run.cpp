@@ -2,11 +2,10 @@
 
 #include "bocfel_run.h"
 
-#include <sys/stat.h>
-
 #include <optional>
 #include <string>
 
+#include "autosave_guard.h"
 #include "glkterm_run.h"
 #include "options.h"
 #include "osdep.h"
@@ -29,12 +28,20 @@ extern "C" void bocfel_run(const char *story_path, const char *autosave_path,
         s_autosave_path = autosave_path;
         options.autosave = true;
 
-        // When there is an autosave, Bocfel resumes the story and replays
-        // what was on the screen. Start at the end of that replay.
-        struct stat autosave_info;
-        if (stat(autosave_path, &autosave_info) == 0) {
+        // The power may have failed while the autosave was being written.
+        // When there is an autosave to continue from, Bocfel resumes the
+        // story and replays what was on the screen. Start at the end of
+        // that replay.
+        bool resuming = autosave_guard_recover(autosave_path);
+        if (resuming) {
             glkterm_skip_first_page_breaks();
         }
+
+        // The autosave holds the story, not what it had drawn in its upper
+        // window: the status line, or a box or a menu. GlkTerm keeps that
+        // in a file next to the autosave and puts it back when resuming.
+        std::string screen_path = std::string(autosave_path) + ".screen";
+        glkterm_keep_grid(screen_path.c_str(), resuming);
     }
 
     // After a restore the player asked for, do not replay the whole story

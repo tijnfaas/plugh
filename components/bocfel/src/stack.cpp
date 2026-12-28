@@ -1335,6 +1335,11 @@ static bool restore_quetzal(const std::shared_ptr<IO> &savefile, SaveType savety
     return true;
 }
 
+// PLUGH: the ending of the name of the file a new autosave is written to.
+// The same as AUTOSAVE_NEW_SUFFIX in PLUGH's autosave_guard.h, which finds
+// the file back after a power failure.
+#define PLUGH_AUTOSAVE_NEW_SUFFIX ".new"
+
 static std::shared_ptr<IO> open_savefile(SaveType savetype, IO::Mode mode)
 {
     std::optional<std::string> filename;
@@ -1343,6 +1348,13 @@ static std::shared_ptr<IO> open_savefile(SaveType savetype, IO::Mode mode)
         filename = zterp_os_autosave_name();
         if (!filename.has_value()) {
             return nullptr;
+        }
+
+        // PLUGH: a new autosave is written to a file of its own, so that
+        // the old one stays whole until the new one is complete. do_save()
+        // puts it in place.
+        if (mode == IO::Mode::WriteOnly) {
+            *filename += PLUGH_AUTOSAVE_NEW_SUFFIX;
         }
     }
 
@@ -1373,6 +1385,24 @@ bool do_save(SaveType savetype, SaveOpcode saveopcode)
             show_message("Error saving: %s", e.what());
         }
         return false;
+    }
+
+    // PLUGH: the new autosave is complete. Close it, then put it in the
+    // place of the old one. Renaming does not replace a file on every file
+    // system, so the old one goes first; if the power fails in between,
+    // the new file is still there under its own name.
+    if (savetype == SaveType::Autosave || savetype == SaveType::AutosaveLib) {
+        savefile.reset();
+
+        auto autosave_name = zterp_os_autosave_name();
+        if (!autosave_name.has_value()) {
+            return false;
+        }
+        std::string new_name = *autosave_name + PLUGH_AUTOSAVE_NEW_SUFFIX;
+        std::remove(autosave_name->c_str());
+        if (std::rename(new_name.c_str(), autosave_name->c_str()) != 0) {
+            return false;
+        }
     }
 
 #ifdef ZTERP_GLK

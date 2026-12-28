@@ -31,6 +31,16 @@ void glkterm_set_save_folder(const char *path);
 // replay of what the player has already read.
 void glkterm_skip_first_page_breaks(void);
 
+// Call before glkterm_run() to keep what the Glk program draws in its grid
+// window (a status line, a box, a menu) in the file at `path`. The file is
+// brought up to date every time the program waits for input. With `restore`
+// not zero, what the file holds is put back in the grid window when the
+// program waits for input for the first time: use that when the program
+// resumes from a saved state of its own, which does not include the screen.
+// Pass NULL as path to keep nothing. A path of 200 characters or more is
+// ignored.
+void glkterm_keep_grid(const char *path, int restore);
+
 // Tells GlkTerm that the screen has got another number of rows or columns
 // (LINES and COLS of curses must already say so). The next time GlkTerm
 // waits for a key and gets none, it lays out its windows again and tells

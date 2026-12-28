@@ -37,8 +37,12 @@ https://github.com/erkyrath/glkterm, with eight changes. Each is marked with
 - `gtevent.c`: `glkterm_skip_first_page_breaks()` (see
   `include/glkterm_run.h`) lets the text printed before the first input
   pass without page breaks. PLUGH uses it when a story is resumed.
+  The event loop also calls PLUGH's grid keeper before it waits for input.
   `glkterm_screen_size_changed()` makes GlkTerm lay out its windows again
   after the size of the text has changed; GlkTerm itself learns of a new
   screen size from a Unix signal.
+
+`grid_keeper.c` is part of PLUGH: it keeps what a story has drawn in its
+grid window in a file, and puts it back when the story is resumed.
 
 `glkterm_run.c`, `include/` and `CMakeLists.txt` are part of PLUGH.

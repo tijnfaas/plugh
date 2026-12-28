@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # GlkTerm, a Glk library for text screens, built as an ESP-IDF component.
-# The sources in src/ are a copy with one documented change; see README.md.
+# The sources in src/ are a copy with documented changes; see README.md.
 #
 # Glk is the input/output layer that interactive fiction interpreters are
 # written against. GlkTerm draws through curses; the m9 component provides
@@ -14,7 +14,7 @@ set(glkterm_sources
     src/gtschan.c src/gtblorb.c src/cgunicod.c src/cgdate.c src/gi_dispa.c
     src/gi_blorb.c)
 
-idf_component_register(SRCS ${glkterm_sources} "glkterm_run.c"
+idf_component_register(SRCS ${glkterm_sources} "glkterm_run.c" "grid_keeper.c"
                     INCLUDE_DIRS "include" "src"
                     PRIV_REQUIRES m9)
 
