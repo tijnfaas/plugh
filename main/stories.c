@@ -12,7 +12,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "builtin_stories.h"
 #include "m9_sdcard.h"
 
 #define PLUGH_FOLDER        M9_SDCARD_MOUNT_POINT "/plugh"
@@ -126,50 +125,11 @@ bool stories_exists(const char *file_name)
     return stories_is_valid_name(file_name) && is_regular_file(path);
 }
 
-// --- Built-in stories --------------------------------------------------------
-
-// Copies one built-in story to the games folder, unless a file of that name
-// and size is already there.
-static bool install_builtin_story(const builtin_story_t *story)
-{
-    char path[STORY_PATH_BYTES];
-    stories_story_path(story->file_name, path);
-    size_t size = (size_t)(story->end - story->start);
-
-    struct stat info;
-    if (stat(path, &info) == 0 && (size_t)info.st_size == size) {
-        return true;
-    }
-
-    FILE *file = fopen(path, "wb");
-    if (file == NULL) {
-        printf("Could not create %s: %s\n", path, strerror(errno));
-        return false;
-    }
-    bool written = fwrite(story->start, 1, size, file) == size;
-    written = (fclose(file) == 0) && written;
-    if (!written) {
-        printf("Could not write %s\n", path);
-    }
-    return written;
-}
+// --- Folders ----------------------------------------------------------------
 
 bool stories_prepare(void)
 {
-    bool first_time = !is_folder(GAMES_FOLDER);
-
-    if (!make_folder(PLUGH_FOLDER) || !make_folder(GAMES_FOLDER) || !make_folder(SAVES_FOLDER)) {
-        return false;
-    }
-    if (!first_time) {
-        return true;
-    }
-
-    bool all_installed = true;
-    for (const builtin_story_t *story = BUILTIN_STORIES; story->file_name != NULL; story++) {
-        all_installed = install_builtin_story(story) && all_installed;
-    }
-    return all_installed;
+    return make_folder(PLUGH_FOLDER) && make_folder(GAMES_FOLDER) && make_folder(SAVES_FOLDER);
 }
 
 // --- Listing -----------------------------------------------------------------

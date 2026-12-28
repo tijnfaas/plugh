@@ -90,6 +90,29 @@ static size_t next_with_letter(const story_t *stories, size_t count, size_t sele
     return selected;
 }
 
+// Tells a player with an empty library how to get stories on the M9. Every
+// line fits the narrowest screen, which has 40 columns.
+static void draw_how_to_add_stories(void)
+{
+    static const char *const LINES_OF_TEXT[] = {
+        "There are no stories on the M9 yet.",
+        "",
+        "To add one:",
+        "1. Press Menu (balloon with lines).",
+        "2. Open Wi-Fi and join your network.",
+        "3. Open Transfer.",
+        "4. Type the address it shows in a",
+        "   browser, and add a story file.",
+        "",
+        "Story files end in .z3, .z5 or .z8.",
+    };
+
+    int count = (int)(sizeof(LINES_OF_TEXT) / sizeof(LINES_OF_TEXT[0]));
+    for (int i = 0; i < count; i++) {
+        ui_put_text(FIRST_LIST_ROW + i, 1, LINES_OF_TEXT[i]);
+    }
+}
+
 // Draws the parts of the screen that stay the same while choosing. With no
 // stories, that includes where they come from.
 static void draw_frame(size_t story_count)
@@ -97,9 +120,7 @@ static void draw_frame(size_t story_count)
     clear();
     draw_title(story_count);
     if (story_count == 0) {
-        ui_put_text(FIRST_LIST_ROW, 1, "There are no stories on the M9.");
-        ui_put_text(FIRST_LIST_ROW + 2, 1, "Add them from a browser:");
-        ui_put_text(FIRST_LIST_ROW + 3, 1, "Menu, then Wi-Fi and Transfer.");
+        draw_how_to_add_stories();
         ui_draw_hint("Menu: settings  Chat: MeshCore");
     } else {
         ui_draw_hint("Enter: play   Menu: settings");

@@ -11,19 +11,31 @@ MeshCore, its settings and its identity stay untouched.
 
 ## Status
 
-Early development, on a ThinkNode M9 hardware version 1.1 with MeshCore
+In development, on a ThinkNode M9 hardware version 1.1 with MeshCore
 Ripple 12.2. What works today:
 
 - dual boot with a custom bootloader
-- playing Z-machine stories (versions 1-5, 7 and 8) with the Bocfel
+- playing Z-machine stories (`.z1` to `.z8`, `.zblorb`) with the Bocfel
   interpreter, on the device's own keyboard and display
-- continuing where you stopped: the state of the story is saved at every
-  prompt and restored at the next start
-- the built-in SD card and the extra 8 MB of working memory (PSRAM)
+- a library of stories on the built-in SD card, each with its own place to
+  continue from: the state of a story is saved at every prompt, and survives
+  switching off
+- adding, renaming and deleting stories from a browser, over Wi-Fi
+- three sizes of text, per story if you like, and four colour themes
 
-Not there yet: a status line, a library to choose stories from, fetching
-stories over Wi-Fi, and interpreters for other story formats. For now the
-firmware plays one built-in story.
+Not there yet: interpreters for other story formats, such as Glulx.
+
+PLUGH comes without stories. A library that is still empty tells you how to
+add them.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Back (bent arrow) | one step back, in every screen of PLUGH |
+| Home (house) | to the library, from every screen and from a story |
+| Menu (speech balloon with lines) | the settings in the library, the menu of the story while playing |
+| Chat (speech balloons) | hands over to MeshCore |
 
 ## How the dual boot works
 
@@ -34,24 +46,22 @@ into the second (`app1`). The bootloader follows one rule:
 - after any other restart, start the slot recorded in `otadata`
 
 PLUGH records `app0` and restarts to hand over to MeshCore. MeshCore then keeps
-running, across its own restarts, until the device is switched off and on.
-The bootloader never writes to flash.
+running until the device is switched off and on. The bootloader never writes
+to flash.
+
+PLUGH stays out of the `nvs` area of the flash memory, where MeshCore keeps
+its settings. Its own settings, and the passwords of Wi-Fi networks, are on
+the SD card. Those passwords are not encrypted.
 
 ## Building
 
 Requires ESP-IDF v5.5.7.
 
-The built-in story is not part of this repository. Before building, put the
-Z-machine version of Adventure (Colossal Cave) in `assets/`:
-
-```
-mkdir -p assets
-curl -fL -o assets/Advent.z5 https://ifarchive.org/if-archive/games/zcode/Advent.z5
-```
-
 ```
 idf.py build
 ```
+
+After a change to `sdkconfig.defaults`, remove `sdkconfig` before building.
 
 ## Installing
 
@@ -74,7 +84,9 @@ MeshCore in slot `app0`.
 
 | Path | Contents |
 | --- | --- |
-| `main/` | the PLUGH firmware |
+| `main/` | the PLUGH firmware: library, settings, Wi-Fi, the transfer page |
+| `components/m9/` | drivers for the display, keyboard and SD card of the M9, and the text screen |
+| `components/glkterm/` | GlkTerm, the Glk library the interpreter draws through (MIT licence) |
 | `components/bocfel/` | the Bocfel Z-machine interpreter (MIT licence) |
 | `bootloader_components/main/` | the dual-boot bootloader |
 | `partitions.csv` | the partition layout already on the M9; never flashed |
@@ -88,11 +100,14 @@ later. See `LICENSE`.
 Parts with their own terms:
 
 - `components/bocfel/src/` is Bocfel by Chris Spiegel, under the MIT licence.
-  See `components/bocfel/README.md` for its origin and the one change made.
+  See `components/bocfel/README.md` for its origin and the changes made.
+- `components/glkterm/src/` is GlkTerm by Andrew Plotkin, under the MIT
+  licence. See `components/glkterm/README.md` for its origin and the changes
+  made.
 - `bootloader_components/main/bootloader_start.c` is based on an ESP-IDF
   example by Espressif Systems, under the Apache License 2.0.
-- The glyph shapes in `main/m9_font_8x16.h` are rendered from DejaVu Sans Mono,
-  under the Bitstream Vera / DejaVu licence.
+- The glyph shapes in `components/m9/m9_font_data.c` are rendered from DejaVu
+  Sans Mono, under the Bitstream Vera / DejaVu licence.
 
 Pin assignments and the keyboard protocol were learned from the ThinkNode M9
 support in the Tactility project.

@@ -41,9 +41,7 @@ typedef enum {
     STORIES_FAILED,             // the card could not be changed
 } stories_result_t;
 
-// Creates the folders. The first time, when there is no games folder yet,
-// it also copies the built-in stories to it; later the games folder is the
-// player's to manage. Returns false when the card cannot be written.
+// Creates the folders. Returns false when the card cannot be written.
 bool stories_prepare(void);
 
 // True when `file_name` is a name a story file can have: one of the kinds

@@ -6,9 +6,9 @@
 //
 //   - At start it records itself (app1) in otadata, so that a software
 //     restart of this firmware comes back here.
-//   - It copies the built-in stories to the SD card when they are not
-//     there yet. The library lists the stories on the card; the Bocfel
-//     interpreter plays the chosen one.
+//   - The library lists the stories on the SD card; the Bocfel interpreter
+//     plays the chosen one. The firmware comes without stories: the player
+//     adds them from a browser, through the transfer page.
 //   - The state of a story is saved every time it waits for input. After
 //     switching off, or a visit to MeshCore, play continues where it stopped.
 //   - The Home key leaves the story for the library.
@@ -283,8 +283,8 @@ void app_main(void)
     if (!stories_prepare()) {
         report("PLUGH");
         report("");
-        report("Could not put the built-in stories");
-        report("on the SD card.");
+        report("The SD card could not be written.");
+        report("Stories and saved games live there.");
         return;
     }
 
