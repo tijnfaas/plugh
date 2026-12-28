@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLUGH</title>
+<style>
+  :root { --bg: #0a0e14; --panel: #131a24; --text: #d6d2c4; --dim: #7a7f87; --accent: #ffb000; --input: #7fd0ff; --bad: #ff6b5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 0 0 16px; padding: 6px 12px; background: var(--accent); color: var(--bg); font-size: 18px; }
+  #drop { display: block; padding: 28px 12px; border: 2px dashed var(--dim); text-align: center; cursor: pointer; }
+  #drop.over { border-color: var(--accent); color: var(--accent); }
+  #drop input { display: none; }
+  #message { min-height: 1.5em; margin: 12px 0; color: var(--input); }
+  #message.bad { color: var(--bad); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); margin-bottom: 4px; }
+  .name { flex: 1; overflow-wrap: anywhere; }
+  .detail { color: var(--dim); font-size: 13px; white-space: nowrap; }
+  button { font: inherit; font-size: 13px; padding: 4px 10px; background: none; color: var(--text); border: 1px solid var(--dim); cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.delete:hover { border-color: var(--bad); color: var(--bad); }
+  .empty { color: var(--dim); background: none; }
+  footer { margin-top: 20px; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PLUGH</h1>
+  <label id="drop">
+    Drop story files here, or tap to choose.
+    <input id="files" type="file" multiple>
+  </label>
+  <div id="message"></div>
+  <ul id="stories"></ul>
+  <footer>Story files end in .z1 to .z8, .zblorb or .zlb. The page works while the Transfer screen is open on the M9.</footer>
+</main>
+<script>
+'use strict';
+
+const SUFFIXES = /\.(z[1-8]|zblorb|zlb)$/i;
+const CODE_KEY = 'plugh-code';
+
+const list = document.getElementById('stories');
+const message = document.getElementById('message');
+const drop = document.getElementById('drop');
+const picker = document.getElementById('files');
+
+function say(text, bad) {
+  message.textContent = text;
+  message.className = bad ? 'bad' : '';
+}
+
+// Asks the M9 for something. The code goes along; when the M9 does not
+// accept it, the user is asked for the code on its screen and the request
+// is made again. Returns the response, or null when the user gives up.
+async function ask(path, options) {
+  for (;;) {
+    let code = sessionStorage.getItem(CODE_KEY);
+    if (code === null) {
+      code = prompt('Type the code that is on the screen of the M9.');
+      if (code === null) {
+        return null;
+      }
+      sessionStorage.setItem(CODE_KEY, code.trim());
+      continue;
+    }
+    const response = await fetch(path, { ...options, headers: { 'X-Code': code } });
+    if (response.status !== 401) {
+      return response;
+    }
+    sessionStorage.removeItem(CODE_KEY);
+  }
+}
+
+// Makes a change on the M9 and shows how it went. Returns true when it worked.
+async function change(path, body, doneText) {
+  let response;
+  try {
+    response = await ask(path, { method: 'POST', body: body });
+  } catch (error) {
+    say('The M9 does not answer. Is the Transfer screen still open?', true);
+    return false;
+  }
+  if (response === null) {
+    return false;
+  }
+  if (!response.ok) {
+    say(await response.text(), true);
+    return false;
+  }
+  say(doneText, false);
+  return true;
+}
+
+function sizeText(bytes) {
+  return bytes < 1024 * 1024
+    ? Math.max(1, Math.round(bytes / 1024)) + ' KB'
+    : (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function addButton(item, label, className, action) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.className = className;
+  button.addEventListener('click', action);
+  item.appendChild(button);
+}
+
+function showStories(stories) {
+  list.textContent = '';
+  if (stories.length === 0) {
+    const item = document.createElement('li');
+    item.className = 'empty';
+    item.textContent = 'There are no stories on the M9 yet.';
+    list.appendChild(item);
+    return;
+  }
+  for (const story of stories) {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = story.name;
+    const detail = document.createElement('span');
+    detail.className = 'detail';
+    detail.textContent = sizeText(story.size) + (story.playing ? ', in progress' : '');
+    item.append(name, detail);
+    addButton(item, 'Rename', '', () => renameStory(story.name));
+    addButton(item, 'Delete', 'delete', () => deleteStory(story));
+    list.appendChild(item);
+  }
+}
+
+async function refresh() {
+  let response;
+  try {
+    response = await ask('/api/stories', {});
+  } catch (error) {
+    say('The M9 does not answer. Is the Transfer screen still open?', true);
+    return;
+  }
+  if (response === null) {
+    say('Without the code the stories cannot be shown. Reload the page to try again.', true);
+    return;
+  }
+  if (!response.ok) {
+    say(await response.text(), true);
+    return;
+  }
+  showStories(await response.json());
+}
+
+async function renameStory(name) {
+  const dot = name.lastIndexOf('.');
+  const title = prompt('New name for ' + name + ':', name.slice(0, dot));
+  if (title === null || title.trim() === '') {
+    return;
+  }
+  // The ending says what kind of story it is, so it stays.
+  const newName = title.trim() + name.slice(dot);
+  const path = '/api/rename?name=' + encodeURIComponent(name) + '&to=' + encodeURIComponent(newName);
+  if (await change(path, null, 'Renamed to ' + newName + '.')) {
+    await refresh();
+  }
+}
+
+async function deleteStory(story) {
+  const warning = story.playing
+    ? 'Delete ' + story.name + '? You are in the middle of it; your place and saved games go too.'
+    : 'Delete ' + story.name + '? Its saved games go too.';
+  if (!confirm(warning)) {
+    return;
+  }
+  if (await change('/api/delete?name=' + encodeURIComponent(story.name), null, 'Deleted ' + story.name + '.')) {
+    await refresh();
+  }
+}
+
+async function upload(files) {
+  let sent = 0;
+  for (const file of files) {
+    if (!SUFFIXES.test(file.name)) {
+      say(file.name + ' is not a story file PLUGH can play.', true);
+      continue;
+    }
+    say('Sending ' + file.name + '...', false);
+    if (await change('/api/upload?name=' + encodeURIComponent(file.name), file, 'Sent ' + file.name + '.')) {
+      sent++;
+    }
+  }
+  if (sent > 0) {
+    await refresh();
+  }
+}
+
+picker.addEventListener('change', () => {
+  upload(Array.from(picker.files));
+  picker.value = '';
+});
+drop.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  drop.classList.add('over');
+});
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', (event) => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  upload(Array.from(event.dataTransfer.files));
+});
+
+refresh();
+</script>
+</body>
+</html>

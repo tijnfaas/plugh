@@ -32,6 +32,14 @@ void glkterm_set_save_folder(const char *path)
     glkterm_save_folder = s_save_folder;
 }
 
+// Read and cleared by GlkTerm's event loop (src/gtevent.c).
+int glkterm_size_changed;
+
+void glkterm_screen_size_changed(void)
+{
+    glkterm_size_changed = 1;
+}
+
 void glkterm_skip_first_page_breaks(void)
 {
     glkterm_skip_paging_once = 1;

@@ -37,6 +37,8 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 
 idf_component_register(SRCS "main.c" "library.c" "session.c" "settings.c" "settings_screen.c"
-                            "stories.c" "ui.c" "wifi.c" "wifi_screen.c" "wifi_store.c" "${builtin_table}"
+                            "stories.c" "transfer_screen.c" "transfer_server.c" "ui.c" "url.c"
+                            "wifi.c" "wifi_screen.c" "wifi_store.c" "${builtin_table}"
                     INCLUDE_DIRS "."
-                    EMBED_FILES ${builtin_story_files})
+                    EMBED_FILES ${builtin_story_files}
+                    EMBED_TXTFILES "transfer_page.html")

@@ -10,6 +10,7 @@
 #include "m9_input.h"
 #include "m9_textscreen.h"
 #include "settings.h"
+#include "transfer_screen.h"
 #include "ui.h"
 #include "wifi.h"
 #include "wifi_screen.h"
@@ -24,9 +25,10 @@ typedef enum {
     SETTING_TEXT_SIZE,
     SETTING_COLOURS,
     SETTING_WIFI,
+    SETTING_TRANSFER,
 } setting_t;
 
-#define SETTING_COUNT       3
+#define SETTING_COUNT       4
 
 // The names of the values as the screen shows them, in the order of
 // m9_text_size_t and m9_theme_t.
@@ -61,9 +63,12 @@ static void draw_setting(setting_t setting, const char *name, const char *value,
 
 static void draw_screen(setting_t selected)
 {
-    const char *hint = (selected == SETTING_WIFI)
-        ? "Enter: networks   Map: back"
-        : "Left/Right: change   Enter: back";
+    const char *hint = "Left/Right: change   Enter: back";
+    if (selected == SETTING_WIFI) {
+        hint = "Enter: networks   Map: back";
+    } else if (selected == SETTING_TRANSFER) {
+        hint = "Enter: open   Map: back";
+    }
     ui_draw_frame("Settings", "", hint);
 
     draw_setting(SETTING_TEXT_SIZE, "Text size", TEXT_SIZE_NAMES[settings_text_size()],
@@ -72,6 +77,8 @@ static void draw_screen(setting_t selected)
                  true, selected == SETTING_COLOURS);
     draw_setting(SETTING_WIFI, "Wi-Fi", wifi_is_connected() ? wifi_connected_ssid() : "Off",
                  false, selected == SETTING_WIFI);
+    draw_setting(SETTING_TRANSFER, "Transfer", "Add and manage stories",
+                 false, selected == SETTING_TRANSFER);
 }
 
 // Makes the text one size larger (`step` +1) or smaller (`step` -1), when
@@ -115,10 +122,13 @@ void settings_screen_show(void)
         if (key == KEY_M9_MAP) {
             break;
         } else if (key == UI_KEY_ENTER) {
-            if (selected != SETTING_WIFI) {
+            if (selected == SETTING_WIFI) {
+                wifi_screen_show();
+            } else if (selected == SETTING_TRANSFER) {
+                transfer_screen_show();
+            } else {
                 break;
             }
-            wifi_screen_show();
         } else if (key == KEY_UP || key == KEY_DOWN) {
             int step = (key == KEY_DOWN) ? 1 : SETTING_COUNT - 1;
             selected = (setting_t)(((int)selected + step) % SETTING_COUNT);

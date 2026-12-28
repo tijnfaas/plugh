@@ -31,6 +31,12 @@ void glkterm_set_save_folder(const char *path);
 // replay of what the player has already read.
 void glkterm_skip_first_page_breaks(void);
 
+// Tells GlkTerm that the screen has got another number of rows or columns
+// (LINES and COLS of curses must already say so). The next time GlkTerm
+// waits for a key and gets none, it lays out its windows again and tells
+// the Glk program. Call this from the task GlkTerm runs in.
+void glkterm_screen_size_changed(void);
+
 #ifdef __cplusplus
 }
 #endif

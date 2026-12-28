@@ -5,11 +5,19 @@
 #include <stdio.h>
 
 #include "bocfel_run.h"
+#include "curses.h"
 #include "library.h"
+#include "m9_textscreen.h"
+#include "settings.h"
 #include "stories.h"
 #include "wifi.h"
 
 static bool s_playing;
+
+// Where the settings of the story that is being played are kept, and the
+// size of its text.
+static char s_story_settings_path[STORY_PATH_BYTES];
+static m9_text_size_t s_text_size;
 
 bool session_is_playing(void)
 {
@@ -21,14 +29,33 @@ void session_leave_story(void)
     stories_clear_last_played();
 }
 
-bool session_run(void)
+// Gives the screen the size of text `size`.
+static void apply_text_size(m9_text_size_t size)
+{
+    s_text_size = size;
+    m9_textscreen_set_size(size);
+    // Makes the new numbers of rows and columns known to curses.
+    initscr();
+}
+
+void session_next_text_size(void)
+{
+    if (!s_playing) {
+        return;
+    }
+
+    m9_text_size_t size = (m9_text_size_t)(((int)s_text_size + 1) % M9_TEXT_SIZE_COUNT);
+    settings_set_story_text_size(s_story_settings_path, size);
+    apply_text_size(size);
+    bocfel_screen_size_changed();
+}
+
+void session_run(void)
 {
     char story[STORY_NAME_BYTES];
 
     if (!stories_last_played(story)) {
-        if (!library_choose(story)) {
-            return false;
-        }
+        library_choose(story);
         stories_set_last_played(story);
     }
 
@@ -41,6 +68,10 @@ bool session_run(void)
         printf("Playing %s without a place to save.\n", story);
     }
 
+    // A story can have a size of text of its own.
+    stories_settings_path(story, s_story_settings_path);
+    apply_text_size(settings_story_text_size(s_story_settings_path));
+
     // The radio is only on in the library and the settings: playing needs
     // no network, and the interpreter needs the memory.
     wifi_stop();
@@ -52,5 +83,4 @@ bool session_run(void)
 
     // The story has ended (the player quit): next time, choose again.
     session_leave_story();
-    return true;
 }

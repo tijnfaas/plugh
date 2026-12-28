@@ -24,6 +24,11 @@ extern "C" {
 void bocfel_run(const char *story_path, const char *autosave_path,
                 const char *save_folder);
 
+// Tells the running interpreter that the screen has got another number of
+// rows or columns. Call this from the task bocfel_run() runs in, after the
+// text screen and curses have the new size.
+void bocfel_screen_size_changed(void);
+
 #ifdef __cplusplus
 }
 #endif

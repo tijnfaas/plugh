@@ -10,6 +10,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "builtin_stories.h"
 #include "m9_sdcard.h"
@@ -18,7 +19,9 @@
 #define GAMES_FOLDER        PLUGH_FOLDER "/games"
 #define SAVES_FOLDER        PLUGH_FOLDER "/saves"
 #define LAST_STORY_FILE     PLUGH_FOLDER "/last-story.txt"
+#define UPLOAD_FILE         PLUGH_FOLDER "/upload.tmp"
 #define AUTOSAVE_NAME       "autosave"
+#define SETTINGS_NAME       "settings.txt"
 
 // The kinds of story file the interpreter plays, by the end of the name.
 static const char *const STORY_SUFFIXES[] = {
@@ -52,8 +55,12 @@ static bool ends_with(const char *text, const char *suffix)
     return strcasecmp(text + text_length - suffix_length, suffix) == 0;
 }
 
-// True for a file name the library should list.
-static bool is_story_name(const char *file_name)
+// Characters that may not be in the name of a story file: the ones that
+// FAT file systems do not allow, and the ones with a meaning in a path or
+// in the text of a web page.
+#define FORBIDDEN_CHARACTERS    "/\\:*?\"<>|&'"
+
+bool stories_is_valid_name(const char *file_name)
 {
     // Hidden files, among them the "._" companions macOS writes.
     if (file_name[0] == '.') {
@@ -62,12 +69,31 @@ static bool is_story_name(const char *file_name)
     if (strlen(file_name) >= STORY_NAME_BYTES) {
         return false;
     }
+    for (const char *character = file_name; *character != '\0'; character++) {
+        unsigned char code = (unsigned char)*character;
+        if (code < 0x20 || code > 0x7E || strchr(FORBIDDEN_CHARACTERS, code) != NULL) {
+            return false;
+        }
+    }
     for (size_t i = 0; i < sizeof(STORY_SUFFIXES) / sizeof(STORY_SUFFIXES[0]); i++) {
-        if (ends_with(file_name, STORY_SUFFIXES[i])) {
+        // The suffix alone is not a name.
+        if (ends_with(file_name, STORY_SUFFIXES[i]) &&
+            strlen(file_name) > strlen(STORY_SUFFIXES[i])) {
             return true;
         }
     }
     return false;
+}
+
+static bool is_folder(const char *path)
+{
+    struct stat info;
+    return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
+}
+
+static void save_folder_path(const char *file_name, char *path)
+{
+    snprintf(path, STORY_PATH_BYTES, "%s/%s", SAVES_FOLDER, file_name);
 }
 
 // --- Paths -------------------------------------------------------------------
@@ -82,9 +108,14 @@ void stories_autosave_path(const char *file_name, char *path)
     snprintf(path, STORY_PATH_BYTES, "%s/%s/%s", SAVES_FOLDER, file_name, AUTOSAVE_NAME);
 }
 
+void stories_settings_path(const char *file_name, char *path)
+{
+    snprintf(path, STORY_PATH_BYTES, "%s/%s/%s", SAVES_FOLDER, file_name, SETTINGS_NAME);
+}
+
 bool stories_save_folder(const char *file_name, char *path)
 {
-    snprintf(path, STORY_PATH_BYTES, "%s/%s", SAVES_FOLDER, file_name);
+    save_folder_path(file_name, path);
     return make_folder(path);
 }
 
@@ -92,7 +123,7 @@ bool stories_exists(const char *file_name)
 {
     char path[STORY_PATH_BYTES];
     stories_story_path(file_name, path);
-    return is_story_name(file_name) && is_regular_file(path);
+    return stories_is_valid_name(file_name) && is_regular_file(path);
 }
 
 // --- Built-in stories --------------------------------------------------------
@@ -125,8 +156,13 @@ static bool install_builtin_story(const builtin_story_t *story)
 
 bool stories_prepare(void)
 {
+    bool first_time = !is_folder(GAMES_FOLDER);
+
     if (!make_folder(PLUGH_FOLDER) || !make_folder(GAMES_FOLDER) || !make_folder(SAVES_FOLDER)) {
         return false;
+    }
+    if (!first_time) {
+        return true;
     }
 
     bool all_installed = true;
@@ -169,9 +205,13 @@ story_t *stories_list(size_t *count)
         story_t *story = &stories[*count];
         strcpy(story->file_name, entry->d_name);
 
-        char autosave[STORY_PATH_BYTES];
-        stories_autosave_path(story->file_name, autosave);
-        story->in_progress = is_regular_file(autosave);
+        char path[STORY_PATH_BYTES];
+        struct stat info;
+        stories_story_path(story->file_name, path);
+        story->size_bytes = (stat(path, &info) == 0) ? (unsigned long)info.st_size : 0;
+
+        stories_autosave_path(story->file_name, path);
+        story->in_progress = is_regular_file(path);
         (*count)++;
     }
     closedir(folder);
@@ -221,4 +261,147 @@ void stories_clear_last_played(void)
     if (file != NULL) {
         fclose(file);
     }
+}
+
+// --- Changing the stories ------------------------------------------------------
+
+// True when `file_name` is the story that is being played.
+static bool is_last_played(const char *file_name)
+{
+    char last_played[STORY_NAME_BYTES];
+    return stories_last_played(last_played) && strcmp(last_played, file_name) == 0;
+}
+
+// Deletes the files in a folder and then the folder itself. Folders inside
+// it are not expected and make this fail. A folder that is not there counts
+// as deleted.
+static bool delete_folder(const char *folder_path)
+{
+    DIR *folder = opendir(folder_path);
+    if (folder == NULL) {
+        return errno == ENOENT;
+    }
+
+    bool emptied = true;
+    struct dirent *entry;
+    while ((entry = readdir(folder)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        char path[STORY_PATH_BYTES + sizeof(entry->d_name)];
+        snprintf(path, sizeof(path), "%s/%s", folder_path, entry->d_name);
+        emptied = (remove(path) == 0) && emptied;
+    }
+    closedir(folder);
+
+    return emptied && rmdir(folder_path) == 0;
+}
+
+void stories_upload_path(char *path)
+{
+    snprintf(path, STORY_PATH_BYTES, "%s", UPLOAD_FILE);
+}
+
+void stories_discard_upload(void)
+{
+    remove(UPLOAD_FILE);
+}
+
+stories_result_t stories_accept_upload(const char *file_name)
+{
+    if (!stories_is_valid_name(file_name)) {
+        stories_discard_upload();
+        return STORIES_BAD_NAME;
+    }
+
+    char path[STORY_PATH_BYTES];
+    stories_story_path(file_name, path);
+
+    // Renaming does not replace a file, so the old story goes first.
+    if (is_regular_file(path) && remove(path) != 0) {
+        stories_discard_upload();
+        return STORIES_FAILED;
+    }
+    if (rename(UPLOAD_FILE, path) != 0) {
+        printf("Could not move the upload to %s: %s\n", path, strerror(errno));
+        stories_discard_upload();
+        return STORIES_FAILED;
+    }
+    return STORIES_OK;
+}
+
+stories_result_t stories_delete(const char *file_name)
+{
+    if (!stories_is_valid_name(file_name)) {
+        return STORIES_BAD_NAME;
+    }
+    if (!stories_exists(file_name)) {
+        return STORIES_NOT_FOUND;
+    }
+
+    if (is_last_played(file_name)) {
+        stories_clear_last_played();
+    }
+
+    char path[STORY_PATH_BYTES];
+    stories_story_path(file_name, path);
+    if (remove(path) != 0) {
+        printf("Could not delete %s: %s\n", path, strerror(errno));
+        return STORIES_FAILED;
+    }
+
+    // The story is gone; saved files that stay behind are only clutter.
+    save_folder_path(file_name, path);
+    if (!delete_folder(path)) {
+        printf("Could not delete everything in %s\n", path);
+    }
+    return STORIES_OK;
+}
+
+stories_result_t stories_rename(const char *file_name, const char *new_name)
+{
+    if (!stories_is_valid_name(file_name) || !stories_is_valid_name(new_name)) {
+        return STORIES_BAD_NAME;
+    }
+    if (!stories_exists(file_name)) {
+        return STORIES_NOT_FOUND;
+    }
+    // FAT file systems do not tell capitals from small letters, so a name
+    // that only differs in those is the same file, not an existing other.
+    bool same_file = strcasecmp(file_name, new_name) == 0;
+    if (!same_file && stories_exists(new_name)) {
+        return STORIES_EXISTS;
+    }
+    if (strcmp(file_name, new_name) == 0) {
+        return STORIES_OK;
+    }
+
+    bool was_last_played = is_last_played(file_name);
+
+    char old_path[STORY_PATH_BYTES];
+    char new_path[STORY_PATH_BYTES];
+    stories_story_path(file_name, old_path);
+    stories_story_path(new_name, new_path);
+    if (rename(old_path, new_path) != 0) {
+        printf("Could not rename %s: %s\n", old_path, strerror(errno));
+        return STORIES_FAILED;
+    }
+
+    // What was saved goes along. Saved files left over from an earlier
+    // story of the new name would be in the way, and belong to no story.
+    save_folder_path(file_name, old_path);
+    save_folder_path(new_name, new_path);
+    if (is_folder(old_path)) {
+        if (!same_file) {
+            delete_folder(new_path);
+        }
+        if (rename(old_path, new_path) != 0) {
+            printf("Could not rename %s: %s\n", old_path, strerror(errno));
+        }
+    }
+
+    if (was_last_played) {
+        stories_set_last_played(new_name);
+    }
+    return STORIES_OK;
 }

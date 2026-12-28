@@ -219,8 +219,12 @@ static int translate_keyboard_key(uint8_t code)
 }
 
 // Checks the M9 keyboard once. Returns ERR when there is no key to report.
-static int read_keyboard(void)
+// A key without a meaning as text goes to the special key handler;
+// `*special_key_handled` then becomes true.
+static int read_keyboard(bool *special_key_handled)
 {
+    *special_key_handled = false;
+
     uint8_t code;
     if (!m9_keyboard_read_key(&code)) {
         return ERR;
@@ -229,6 +233,7 @@ static int read_keyboard(void)
     int key = translate_keyboard_key(code);
     if (key == ERR && s_special_key_handler != NULL) {
         s_special_key_handler(code);
+        *special_key_handled = true;
     }
     return key;
 }
@@ -277,9 +282,15 @@ int m9_curses_getch(void)
 
     int waited_milliseconds = 0;
     while (true) {
-        int key = read_keyboard();
+        bool special_key_handled;
+        int key = read_keyboard(&special_key_handled);
         if (key != ERR) {
             return key;
+        }
+        // The handler may have changed something the caller must act on,
+        // such as the size of the screen: stop waiting, as after a timeout.
+        if (special_key_handled) {
+            return ERR;
         }
 
         // Waiting for a serial byte doubles as the poll interval.

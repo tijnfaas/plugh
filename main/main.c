@@ -12,6 +12,7 @@
 //   - The state of a story is saved every time it waits for input. After
 //     switching off, or a visit to MeshCore, play continues where it stopped.
 //   - The Home key leaves the story for the library.
+//   - The Map key changes the size of the text of the story.
 //   - The Chat key hands over to MeshCore (app0), which then runs until the
 //     device is switched off and on again.
 //
@@ -216,6 +217,9 @@ static void handle_special_key(uint8_t code)
     if (code == M9_KEY_CHAT) {
         hand_over_to_meshcore();
     }
+    if (code == M9_KEY_MAP && session_is_playing()) {
+        session_next_text_size();
+    }
     if (code == M9_KEY_HOME && session_is_playing()) {
         // The state of the story was saved when it started waiting for
         // this key. The restart ends in the library.
@@ -229,17 +233,11 @@ static void story_task(void *unused)
 {
     (void)unused;
 
-    if (session_run()) {
-        // The interpreter cannot be started twice: restart to play again.
-        printf("The story has ended. Restarting.\n");
-        esp_restart();
-    }
+    session_run();
 
-    // There is nothing to play. Keep reading the keyboard, so that the
-    // Chat key still works.
-    while (true) {
-        getch();
-    }
+    // The interpreter cannot be started twice: restart to play again.
+    printf("The story has ended. Restarting.\n");
+    esp_restart();
 }
 
 void app_main(void)

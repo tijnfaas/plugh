@@ -54,3 +54,8 @@ extern "C" void bocfel_run(const char *story_path, const char *autosave_path,
     // GlkTerm starts Bocfel through its Glk entry points.
     glkterm_run(4, arguments);
 }
+
+extern "C" void bocfel_screen_size_changed(void)
+{
+    glkterm_screen_size_changed();
+}

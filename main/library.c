@@ -90,35 +90,26 @@ static size_t next_with_letter(const story_t *stories, size_t count, size_t sele
     return selected;
 }
 
-static void show_no_stories(void)
-{
-    clear();
-    draw_title(0);
-    ui_put_text(2, 1, "There are no stories on the SD card.");
-    ui_put_text(4, 1, "Story files belong in the folder");
-    ui_put_text(5, 1, "plugh/games on the card.");
-    ui_draw_hint("Chat: MeshCore");
-    curs_set(0);
-    refresh();
-}
-
-// Draws the parts of the screen that stay the same while choosing.
+// Draws the parts of the screen that stay the same while choosing. With no
+// stories, that includes where they come from.
 static void draw_frame(size_t story_count)
 {
     clear();
     draw_title(story_count);
-    ui_draw_hint("Enter: play  Map: menu  Chat: MeshCore");
+    if (story_count == 0) {
+        ui_put_text(FIRST_LIST_ROW, 1, "There are no stories on the M9.");
+        ui_put_text(FIRST_LIST_ROW + 2, 1, "Add them from a browser:");
+        ui_put_text(FIRST_LIST_ROW + 3, 1, "Map, then Wi-Fi and Transfer.");
+        ui_draw_hint("Map: menu  Chat: MeshCore");
+    } else {
+        ui_draw_hint("Enter: play  Map: menu  Chat: MeshCore");
+    }
 }
 
-bool library_choose(char *file_name)
+void library_choose(char *file_name)
 {
     size_t count;
     story_t *stories = stories_list(&count);
-    if (stories == NULL) {
-        show_no_stories();
-        return false;
-    }
-
     size_t selected = 0;
     size_t first_shown = 0;
 
@@ -129,26 +120,36 @@ bool library_choose(char *file_name)
     m9_input_report_map_key(true);
 
     while (true) {
-        // Scroll the list so that the selected story is on the screen.
-        if (selected < first_shown) {
-            first_shown = selected;
+        if (count > 0) {
+            // Scroll the list so that the selected story is on the screen.
+            if (selected < first_shown) {
+                first_shown = selected;
+            }
+            if (selected >= first_shown + (size_t)list_rows()) {
+                first_shown = selected - (size_t)list_rows() + 1;
+            }
+            draw_list(stories, count, first_shown, selected);
         }
-        if (selected >= first_shown + (size_t)list_rows()) {
-            first_shown = selected - (size_t)list_rows() + 1;
-        }
-        draw_list(stories, count, first_shown, selected);
 
         int key = getch();
 
-        if (key == UI_KEY_ENTER) {
+        if (key == KEY_M9_MAP) {
+            settings_screen_show();
+            // The transfer page may have changed the stories: read them again.
+            free(stories);
+            stories = stories_list(&count);
+            selected = 0;
+            first_shown = 0;
+            curs_set(0);
+            draw_frame(count);
+        } else if (count == 0) {
+            // Nothing to choose from; only the Map key does something.
+        } else if (key == UI_KEY_ENTER) {
             break;
         } else if (key == KEY_UP) {
             selected = (selected == 0) ? count - 1 : selected - 1;
         } else if (key == KEY_DOWN) {
             selected = (selected + 1) % count;
-        } else if (key == KEY_M9_MAP) {
-            settings_screen_show();
-            draw_frame(count);
         } else if (key > 0 && key < 0x80 && isalnum(key)) {
             selected = next_with_letter(stories, count, selected, key);
         }
@@ -158,5 +159,4 @@ bool library_choose(char *file_name)
     curs_set(1);
     strcpy(file_name, stories[selected].file_name);
     free(stories);
-    return true;
 }

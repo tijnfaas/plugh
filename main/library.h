@@ -12,5 +12,6 @@
 // Up and Down move through the list, a letter jumps to the next story that
 // starts with it, Enter chooses. The Map key opens the settings screen.
 //
-// When there are no stories it shows where to put them and returns false.
-bool library_choose(char *file_name);
+// When there are no stories it says how to add them, and waits until the
+// player has done so and chosen one.
+void library_choose(char *file_name);

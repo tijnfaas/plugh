@@ -18,6 +18,7 @@
 #include "glkterm.h"
 
 extern int glkterm_skip_paging_once; /* PLUGH: defined in glkterm_run.c */
+extern int glkterm_size_changed; /* PLUGH: defined in glkterm_run.c */
 
 /* A pointer to the place where the pending glk_select() will store its
     event. When not inside a glk_select() call, this will be NULL. */
@@ -89,6 +90,16 @@ void glk_select(event_t *event)
 
         /* key == ERR; it's an idle event */
         
+        /* PLUGH: the caller of glkterm_run() reports a new size of the
+            screen with glkterm_screen_size_changed() (see glkterm_run.h).
+            GlkTerm itself learns this from a Unix signal. */
+        if (glkterm_size_changed) {
+            glkterm_size_changed = FALSE;
+            gli_windows_size_change();
+            needrefresh = TRUE;
+            continue;
+        }
+
 #ifdef OPT_USE_SIGNALS
 
         /* Check to see if the program has just resumed. This 
