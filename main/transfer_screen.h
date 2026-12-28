@@ -8,8 +8,11 @@
 #include "ui.h"
 
 // Starts the transfer page, shows how to reach it, and stops the page when
-// the player leaves with the Back or the Home key; returns which. Tells
-// the player to connect first when there is no Wi-Fi connection.
+// the player leaves with the Back or the Home key; returns which.
+//
+// Without a Wi-Fi connection it first connects to the strongest network in
+// range whose password is remembered. When there is none, or connecting
+// fails, it tells the player to connect under Wi-Fi.
 //
 // Redraw the whole screen on return. The stories on the card may have
 // changed.

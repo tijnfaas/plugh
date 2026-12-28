@@ -9,6 +9,8 @@
 #include "transfer_server.h"
 #include "ui.h"
 #include "wifi.h"
+#include "wifi_auto.h"
+#include "wifi_store.h"
 
 #define SCREEN_TITLE        "Transfer"
 
@@ -46,14 +48,61 @@ static void draw_screen(const char *code, const char *event)
     attrset(A_NORMAL);
 }
 
+// How the player left the message that says why there is no connection.
+static ui_left_t s_left_message;
+
+// Shows a line of text below the title while something takes a moment.
+static void show_progress(const char *text)
+{
+    ui_draw_frame(SCREEN_TITLE, "", "");
+    ui_put_text(INTRO_ROW, 1, text);
+    refresh();
+}
+
+// Connects to the strongest network in range whose password is remembered,
+// so that the player who has connected before does not have to do so again.
+// Returns true when there is a connection. Otherwise it has told the player
+// why not; s_left_message says how they left that message.
+static bool connect_to_remembered_network(void)
+{
+    char ssid[WIFI_SSID_BYTES];
+    char password[WIFI_PASSWORD_BYTES];
+
+    show_progress("Looking for a known network...");
+    if (!wifi_auto_find(ssid, password)) {
+        s_left_message = ui_show_message(SCREEN_TITLE, "No known Wi-Fi network in range.",
+                                         "Connect first, under Wi-Fi.");
+        return false;
+    }
+
+    char line[LINE_BYTES];
+    snprintf(line, sizeof(line), "Connecting to %s...", ssid);
+    show_progress(line);
+
+    switch (wifi_connect(ssid, password)) {
+    case WIFI_RESULT_CONNECTED:
+        return true;
+    case WIFI_RESULT_WRONG_PASSWORD:
+        // Ask again under Wi-Fi, instead of failing with the same one.
+        wifi_store_forget(ssid);
+        s_left_message = ui_show_message(SCREEN_TITLE, "The saved password is not right.",
+                                         "Connect again, under Wi-Fi.");
+        return false;
+    default:
+        s_left_message = ui_show_message(SCREEN_TITLE, "Could not connect.",
+                                         "Try again, or connect under Wi-Fi.");
+        return false;
+    }
+}
+
 ui_left_t transfer_screen_show(void)
 {
     curs_set(0);
     m9_input_report_screen_keys(true);
 
-    if (!wifi_is_connected()) {
-        return ui_show_message(SCREEN_TITLE, "There is no Wi-Fi connection.",
-                               "Connect first, under Wi-Fi.");
+    if (!wifi_is_connected() && !connect_to_remembered_network()) {
+        // The player has read why not, and how they left that message.
+        return s_left_message;
     }
     if (!transfer_server_start()) {
         return ui_show_message(SCREEN_TITLE, "The transfer page could not be", "started.");
