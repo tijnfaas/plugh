@@ -65,9 +65,9 @@ After a change to `sdkconfig.defaults`, remove `sdkconfig` before building.
 
 ## Installing
 
-Make a full backup of the device first. The step-by-step guide, including the
-backup and how to go back to the original state, is kept in the project's
-installation notes.
+Follow [docs/INSTALL.md](docs/INSTALL.md): it starts with a full backup of
+the device, checks that your M9 is laid out as PLUGH expects, and tells how
+to go back to the original state. In short, once that is done:
 
 ```
 bash tools/flash-app1.sh        # writes PLUGH into slot app1
@@ -91,7 +91,7 @@ MeshCore in slot `app0`.
 | `bootloader_components/main/` | the dual-boot bootloader |
 | `partitions.csv` | the partition layout already on the M9; never flashed |
 | `tools/` | flashing scripts and the font generator |
-| `docs/` | the user guide, and how PLUGH is built |
+| `docs/` | installing, using, and how PLUGH is built |
 
 ## Licence
 

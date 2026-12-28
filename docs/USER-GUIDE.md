@@ -14,10 +14,10 @@ that.
 | **Enter** | Choose, open, confirm |
 | **Up / Down** | Move through a list; in a story, bring back a command you typed before |
 | **Left / Right** | Change a setting; in a story, move within the line you are typing |
-| **Back** | One step back. Does nothing inside a story. |
-| **Home** | To the library, from anywhere |
+| **Back** (bent arrow) | One step back. Does nothing inside a story. |
+| **Home** (house) | To the library, from anywhere |
 | **Menu** (speech balloon with lines) | Settings in the library; the story's menu in a story |
-| **Chat** (speech balloon) | Start MeshCore |
+| **Chat** (speech balloons) | Start MeshCore |
 | **Backspace** | Remove a character; forget a Wi-Fi network |
 
 The Map and Location keys have no function.
