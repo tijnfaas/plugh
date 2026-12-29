@@ -56,6 +56,26 @@ when you go your own way:
 The backup contains the private key of your MeshCore identity. Do not share
 it and do not put it online.
 
+## Before you start: bring MeshCore up to date
+
+Start from the current MeshCore firmware, so that your M9 is in the same
+state as the one this guide was tested on. Do it now: updating MeshCore
+after PLUGH is installed is harder (see Updating MeshCore). *(not yet
+tested)*
+
+1. Open <https://flasher.meshcore.io> in Chrome or Edge. Safari and
+   Firefox cannot talk to the M9.
+2. Choose the Elecrow ThinkNode M9 and the newest Ripple firmware.
+3. Decide about **Erase device**. With it, the M9 gets a new MeshCore
+   identity and loses its settings and contacts; without it, they stay.
+   If something other than MeshCore has ever been written to this M9,
+   erase.
+4. Flash, and choose the port of the M9 when the browser asks. On a Mac
+   the port only appears once the driver of step 1 is installed, so do
+   step 1 first.
+5. Wait until the M9 restarts, set up MeshCore, and close the browser tab.
+   The tab keeps the port busy.
+
 ## Step 1: the USB driver (macOS)
 
 macOS does not recognise the USB chip of the M9 (a CH340K) by itself.
@@ -119,10 +139,14 @@ The M9 goes into download mode by itself; there is no button to hold.
 4. Test the connection:
 
    ```
-   esptool --port $PORT flash-id
+   esptool --port $PORT flash_id
    ```
 
    The output should mention `ESP32-S3` and 8 MB of PSRAM.
+
+The commands in this guide are spelled with an underscore (`flash_id`),
+which every version of esptool understands. Version 5 prints a note that
+it prefers a hyphen; ignore it.
 
 Close every other program that uses the port first, such as the MeshCore
 web flasher in a browser.
@@ -132,11 +156,24 @@ tested device.
 
 ## Step 3: the backup
 
-1. Read the whole flash memory. This takes about 25 minutes.
+1. Read the whole flash memory, in eight parts of 2 MB. This takes about
+   25 minutes.
 
    ```
-   esptool --port $PORT --baud 115200 read-flash 0 0x1000000 m9-backup-1.bin
+   for part in 0 1 2 3 4 5 6 7; do
+     until esptool --port $PORT --baud 115200 read_flash $((part * 0x200000)) 0x200000 part$part.bin; do
+       echo "Part $part failed; trying it again."
+       sleep 2
+     done
+   done
+   cat part0.bin part1.bin part2.bin part3.bin part4.bin part5.bin part6.bin part7.bin > m9-backup-1.bin
    ```
+
+   Now and then a byte gets lost on the way and esptool stops with
+   `Corrupt data, expected 0x1000 bytes but received ...`. That is why the
+   memory is read in parts: a part that fails is read again by itself,
+   and the others are kept. Reading changes nothing on the M9. If the same
+   part keeps failing, stop with Ctrl+C and see the table at the end.
 
 2. Check the size. It must be exactly 16777216 bytes.
 
@@ -148,7 +185,7 @@ tested device.
 
    ```
    dd if=m9-backup-1.bin of=m9-head.bin bs=4096 count=9
-   esptool --port $PORT verify-flash 0 m9-head.bin
+   esptool --port $PORT verify_flash 0 m9-head.bin
    ```
 
 4. Check the two firmware slots against the chip:
@@ -156,8 +193,8 @@ tested device.
    ```
    dd if=m9-backup-1.bin of=m9-app0.bin bs=65536 skip=1 count=100
    dd if=m9-backup-1.bin of=m9-app1.bin bs=65536 skip=101 count=100
-   esptool --port $PORT verify-flash 0x10000 m9-app0.bin
-   esptool --port $PORT verify-flash 0x650000 m9-app1.bin
+   esptool --port $PORT verify_flash 0x10000 m9-app0.bin
+   esptool --port $PORT verify_flash 0x650000 m9-app1.bin
    ```
 
    All three checks should end with `Verification successful`.
@@ -171,14 +208,17 @@ tested device.
 6. Keep a copy of `m9-backup-1.bin` in a second place.
 
 Checking the whole memory in one go always fails: MeshCore starts after
-every esptool command and writes to its own storage. Of those parts the
-backup is a snapshot.
+every esptool command, also between the parts, and writes to its own
+storage (`nvs` and `spiffs`). Of those areas the backup is a snapshot. The
+bootloader, the partition table and the firmware do not change, and those
+are what steps 3 and 4 check.
 
 ## Step 4: check that your M9 is laid out the same
 
-PLUGH counts on three things: the same partition table as the tested
-device, MeshCore in the first slot, and an empty second slot. The backup
-tells you; the M9 need not be connected.
+PLUGH counts on three things: MeshCore in the first slot, an empty second
+slot, and the same partition table as the tested device. The backup tells
+you; the M9 need not be connected. The first two you check now, the third
+at the end of step 5, because it needs the build tools.
 
 1. The second slot must be empty:
 
@@ -190,32 +230,13 @@ tells you; the M9 need not be connected.
 2. The first slot must hold a firmware:
 
    ```
-   esptool image-info m9-app0.bin
+   esptool image_info m9-app0.bin
    ```
 
    This should describe an image for the ESP32-S3 and report no error.
-3. The partition table must match. This check needs ESP-IDF, so do it
-   after step 5. *(not yet tested)*
 
-   ```
-   dd if=m9-backup-1.bin of=m9-partitions.bin bs=4096 skip=8 count=1
-   python $IDF_PATH/components/partition_table/gen_esp32part.py m9-partitions.bin
-   ```
-
-   Compare the names, offsets and sizes with this table. Sizes may be
-   printed as `6400K` and the like.
-
-   | Name | Offset | Size |
-   | --- | --- | --- |
-   | nvs | 0x9000 | 0x5000 (20K) |
-   | otadata | 0xe000 | 0x2000 (8K) |
-   | app0 | 0x10000 | 0x640000 (6400K) |
-   | app1 | 0x650000 | 0x640000 (6400K) |
-   | spiffs | 0xc90000 | 0x360000 (3456K) |
-   | coredump | 0xff0000 | 0x10000 (64K) |
-
-**If any of the three differs, stop here.** Your M9 is laid out differently
-and PLUGH would overwrite something. A second slot that is not empty
+**If either differs, stop here.** Your M9 is laid out differently and
+PLUGH would overwrite something. A second slot that is not empty
 usually means MeshCore was once updated over the air and may now live
 there.
 
@@ -255,9 +276,34 @@ ESP-IDF is Espressif's development kit; PLUGH is built with version 5.5.7.
    idf.py --version
    ```
 
-Now do the third check of step 4.
+6. Do the third check of step 4: the partition table must match. Run this
+   in the window in which you just activated ESP-IDF, from the folder
+   with your backup. *(not yet tested)*
+
+   ```
+   cd ~/m9
+   dd if=m9-backup-1.bin of=m9-partitions.bin bs=4096 skip=8 count=1
+   python $IDF_PATH/components/partition_table/gen_esp32part.py m9-partitions.bin
+   ```
+
+   Compare the names, offsets and sizes with this table. Sizes may be
+   printed as `6400K` and the like.
+
+   | Name | Offset | Size |
+   | --- | --- | --- |
+   | nvs | 0x9000 | 0x5000 (20K) |
+   | otadata | 0xe000 | 0x2000 (8K) |
+   | app0 | 0x10000 | 0x640000 (6400K) |
+   | app1 | 0x650000 | 0x640000 (6400K) |
+   | spiffs | 0xc90000 | 0x360000 (3456K) |
+   | coredump | 0xff0000 | 0x10000 (64K) |
+
+   **If the table differs, stop here**, for the same reason as in step 4.
 
 ## Step 6: get PLUGH and build it
+
+Steps 6, 7 and 8 need a Terminal window in which ESP-IDF is activated
+(step 5.4). In a new window, activate it again first.
 
 ```
 mkdir -p ~/m9/firmware && cd ~/m9/firmware
@@ -353,7 +399,7 @@ back was tested; doing both in one command was not)*
 
 ```
 cd ~/m9
-esptool --port $PORT --baud 115200 write-flash 0x0 m9-head.bin 0xe000 m9-otadata.bin
+esptool --port $PORT --baud 115200 write_flash 0x0 m9-head.bin 0xe000 m9-otadata.bin
 ```
 
 The M9 starts MeshCore again, as it did before. PLUGH is still in the
@@ -361,7 +407,7 @@ second slot but is never started. To empty that slot as well *(not yet
 tested)*:
 
 ```
-esptool --port $PORT --baud 115200 erase-region 0x650000 0x640000
+esptool --port $PORT --baud 115200 erase_region 0x650000 0x640000
 ```
 
 The folder `plugh` on the SD card stays; MeshCore does not look at it.
@@ -373,7 +419,7 @@ settings and messages of that moment. It takes about as long as making the
 backup. *(not yet tested in full)*
 
 ```
-esptool --port $PORT --baud 115200 write-flash 0 m9-backup-1.bin
+esptool --port $PORT --baud 115200 write_flash 0 m9-backup-1.bin
 ```
 
 If the backup is lost, the web flasher at <https://flasher.meshcore.io>
@@ -385,6 +431,7 @@ installs MeshCore anew. Settings and identity are then gone.
 | --- | --- |
 | No `/dev/cu.wchusbserial...` port | The driver is not switched on (step 1.5), or the cable only charges. |
 | `Could not open port` / port busy | Another program has the port: a browser with the web flasher, or a monitor in another window. |
+| `Corrupt data, expected ... bytes but received ...` | A byte got lost; run the command again. If it keeps happening: connect the M9 directly to the computer, not through a hub, and try another cable. |
 | `No serial port found` from a script | Set the port: `PORT=/dev/cu.wchusbserial110 bash tools/flash-app1.sh` |
 | The port was there and is gone | Its name changes with the USB port of the Mac. Look again with `ls /dev/cu.*`. |
 | `idf.py: command not found` | Activate ESP-IDF in this window (step 5.4). |
