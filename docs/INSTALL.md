@@ -7,18 +7,18 @@ step can be undone.
 Allow an evening. Most of it is waiting: the backup takes about 25 minutes
 and installing the build tools about as long.
 
-> **Status of this guide.** It is written from the notes kept while PLUGH
-> was developed. Every command in it was run on the device below, but the
-> guide as a whole has not yet been followed from start to finish on a
-> device in its original state. Steps that are new in this guide are marked
-> *(not yet tested)*.
+> **Status of this guide.** It was followed from start to finish on the
+> device below, starting from a freshly flashed and erased MeshCore, and
+> so was removing PLUGH again. Two steps were not tried and are marked
+> *(not tested)*: emptying the second slot, and putting a whole backup
+> back.
 
 ## What this was tested on
 
 | Part | Tested with |
 | --- | --- |
 | Device | Elecrow ThinkNode M9, hardware version 1.1, 868 MHz |
-| Firmware on it | MeshCore Ripple 12.2 |
+| Firmware on it | MeshCore Ripple 13.0, installed with the web flasher with "Erase device" on. Developed on Ripple 12.2, which has the same layout. |
 | Computer | Mac with an Apple chip, macOS, Homebrew |
 | Tools | esptool 5.7.0, ESP-IDF 5.5.7 |
 
@@ -60,8 +60,7 @@ it and do not put it online.
 
 Start from the current MeshCore firmware, so that your M9 is in the same
 state as the one this guide was tested on. Do it now: updating MeshCore
-after PLUGH is installed is harder (see Updating MeshCore). *(not yet
-tested)*
+after PLUGH is installed is harder (see Updating MeshCore).
 
 1. Open <https://flasher.meshcore.io> in Chrome or Edge. Safari and
    Firefox cannot talk to the M9.
@@ -199,7 +198,7 @@ tested device.
 
    All three checks should end with `Verification successful`.
 5. Cut out the record of which firmware starts. You need it if you ever
-   remove PLUGH. *(not yet tested)*
+   remove PLUGH.
 
    ```
    dd if=m9-backup-1.bin of=m9-otadata.bin bs=4096 skip=14 count=2
@@ -278,7 +277,7 @@ ESP-IDF is Espressif's development kit; PLUGH is built with version 5.5.7.
 
 6. Do the third check of step 4: the partition table must match. Run this
    in the window in which you just activated ESP-IDF, from the folder
-   with your backup. *(not yet tested)*
+   with your backup.
 
    ```
    cd ~/m9
@@ -394,8 +393,7 @@ usually work:
 
 Write the original bootloader back, together with the original record of
 which firmware starts. Without that record the M9 would keep starting
-PLUGH, which records itself every time it runs. *(writing the bootloader
-back was tested; doing both in one command was not)*
+PLUGH, which records itself every time it runs.
 
 ```
 cd ~/m9
@@ -403,8 +401,8 @@ esptool --port $PORT --baud 115200 write_flash 0x0 m9-head.bin 0xe000 m9-otadata
 ```
 
 The M9 starts MeshCore again, as it did before. PLUGH is still in the
-second slot but is never started. To empty that slot as well *(not yet
-tested)*:
+second slot but is never started. To get PLUGH back, run
+`bash tools/flash-bootloader.sh` again. To empty that slot as well *(not tested)*:
 
 ```
 esptool --port $PORT --baud 115200 erase_region 0x650000 0x640000
@@ -416,7 +414,7 @@ The folder `plugh` on the SD card stays; MeshCore does not look at it.
 
 This returns the M9 to the moment of the backup, including MeshCore's
 settings and messages of that moment. It takes about as long as making the
-backup. *(not yet tested in full)*
+backup. *(not tested in full)*
 
 ```
 esptool --port $PORT --baud 115200 write_flash 0 m9-backup-1.bin

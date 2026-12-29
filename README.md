@@ -11,8 +11,8 @@ MeshCore, its settings and its identity stay untouched.
 
 ## Status
 
-In development, on a ThinkNode M9 hardware version 1.1 with MeshCore
-Ripple 12.2. What works today:
+In development, on a ThinkNode M9 hardware version 1.1. Installed and
+tested next to MeshCore Ripple 12.2 and 13.0. What works today:
 
 - dual boot with a custom bootloader
 - playing Z-machine stories (`.z1` to `.z8`, `.zblorb`) with the Bocfel
