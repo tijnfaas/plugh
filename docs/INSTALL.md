@@ -7,6 +7,32 @@ step can be undone.
 Allow an evening. Most of it is waiting: the backup takes about 25 minutes
 and installing the build tools about as long.
 
+> ## ⚠️ Read this first: you do this at your own risk
+>
+> **Following this guide replaces the bootloader of your device and writes
+> to its flash memory. That can leave the device unusable ("bricked"),
+> lose your MeshCore identity, settings and messages, and void the
+> warranty of the manufacturer.**
+>
+> - PLUGH is a hobby project, shared for educational purposes. It is
+>   **not a product** and comes with **no support**.
+> - It is provided **"as is", without warranty of any kind**, and its
+>   authors are **not liable for any damage or loss**: a device that no
+>   longer works, lost data, lost keys, or anything that follows from it.
+>   The exact terms are sections 15 and 16 of the GNU General Public
+>   License, version 3, in the file `LICENSE`.
+> - This guide was tested on **one device**. That it worked there does not
+>   mean it works on yours. Other hardware versions and other firmware
+>   versions may differ in ways the checks in this guide do not catch.
+> - **You** are responsible for making the backup, for checking it, for
+>   keeping it safe (it holds a private key), and for deciding whether to
+>   go on at every step.
+> - PLUGH is not made, endorsed or supported by Elecrow, by the MeshCore
+>   project or by Ripple Radios. Do not ask them for help with a device
+>   that runs PLUGH; put the original firmware back first.
+>
+> If you are not comfortable with any of this, stop here.
+
 > **Status of this guide.** It was followed from start to finish on the
 > device below, starting from a freshly flashed and erased MeshCore, and
 > so was removing PLUGH again. Two steps were not tried and are marked

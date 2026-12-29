@@ -93,6 +93,18 @@ MeshCore in slot `app0`.
 | `tools/` | flashing scripts and the font generator |
 | `docs/` | installing, using, and how PLUGH is built |
 
+## No warranty
+
+**Installing PLUGH replaces the bootloader of your device. You do that at
+your own risk.** It can leave the device unusable, lose your MeshCore
+identity and settings, and void the manufacturer's warranty.
+
+PLUGH is a hobby project, shared for educational purposes. It is provided
+"as is", without warranty of any kind, and its authors are not liable for
+any damage or loss; see sections 15 and 16 of the licence. It was tested on
+a single device. It is not made, endorsed or supported by Elecrow, the
+MeshCore project or Ripple Radios.
+
 ## Licence
 
 PLUGH is free software under the GNU General Public License, version 3 or
