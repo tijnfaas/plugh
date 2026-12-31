@@ -123,10 +123,13 @@ device always comes back where the player was.
 The keyboard controller is asked for a key every 20 ms while something
 waits for one. That happens in one place: `getch()` in `m9_curses.c`.
 
-A key takes one of three roads:
+A key takes one of four roads:
 
 - A key that is text (letters, Enter, Backspace, the arrows) is returned by
   `getch()` to whoever asked: a screen of PLUGH, or GlkTerm.
+- The Map and Location keys are returned by `getch()` as Page Up and Page
+  Down, but only while a story is being played. GlkTerm pages through the
+  text with them, as it would in a terminal.
 - The Menu, Back and Home keys are returned by `getch()` too, but only when
   a screen of PLUGH has asked for that with `m9_input_report_screen_keys`.
   Each screen handles them itself, which is what gives them the same

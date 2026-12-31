@@ -1410,7 +1410,10 @@ void gcmd_buffer_scroll(window_t *win, glui32 arg)
             val = dwin->scrollline + 1;
             break;
         case gcmd_UpPage:
-            val = dwin->scrollline - dwin->height;
+            /* PLUGH: one line less than a page, as for paging down: the
+                bottom line of the window is partly covered by the
+                "[more]" marker while the text is scrolled back. */
+            val = dwin->scrollline - (dwin->height - 1);
             break;
         case gcmd_DownPage:
             /* PLUGH: one line less than a page, so that the line the

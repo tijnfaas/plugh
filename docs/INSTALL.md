@@ -48,8 +48,16 @@ and installing the build tools about as long.
 | Computer | Mac with an Apple chip, macOS, Homebrew |
 | Tools | esptool 5.7.0, ESP-IDF 5.5.7 |
 
-Other versions of the M9 or of MeshCore may lay out the flash memory
-differently. Step 4 checks that; do not skip it. Linux and Windows have not
+**PLUGH is for the MeshCore Ripple firmware.** Other firmware for the M9
+lays out the flash memory differently. Wadamesh (measured in December
+2026) has smaller firmware slots, with the second one at
+`0x3f0000`, and an extra partition `tiles`. PLUGH's scripts write to the
+address of Ripple's second slot, so on Wadamesh they would write into the
+wrong place. Do not install PLUGH next to Wadamesh. Firmware other than
+Ripple and Wadamesh has not been looked at.
+
+Other versions of the M9 or of MeshCore Ripple may also lay out the flash
+memory differently. Step 4 checks that; do not skip it. Linux and Windows have not
 been tried: the commands that talk to the M9 are the same, the driver and
 the installation of the tools are not.
 
@@ -324,6 +332,8 @@ ESP-IDF is Espressif's development kit; PLUGH is built with version 5.5.7.
    | coredump | 0xff0000 | 0x10000 (64K) |
 
    **If the table differs, stop here**, for the same reason as in step 4.
+   A table with a partition `tiles`, and `app1` at `0x3f0000`, is that of
+   Wadamesh.
 
 ## Step 6: get PLUGH and build it
 

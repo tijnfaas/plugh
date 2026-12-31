@@ -216,6 +216,12 @@ static int translate_keyboard_key(uint8_t code)
     case M9_KEY_RIGHT:          return KEY_RIGHT;
     case M9_KEY_UP:             return KEY_UP;
     case M9_KEY_DOWN:           return KEY_DOWN;
+    // In a story the two keys without a meaning of their own page through
+    // the text that has scrolled off the screen. GlkTerm does the paging;
+    // it only needs the keys a terminal has for it. The screens of PLUGH
+    // have nothing to page through.
+    case M9_KEY_MAP:            return s_report_screen_keys ? ERR : KEY_PPAGE;
+    case M9_KEY_LOCATION:       return s_report_screen_keys ? ERR : KEY_NPAGE;
     case M9_KEY_MESSAGE:        return s_report_screen_keys ? KEY_M9_MENU : ERR;
     case M9_KEY_BACK:           return s_report_screen_keys ? KEY_M9_BACK : ERR;
     case M9_KEY_HOME:           return s_report_screen_keys ? KEY_M9_HOME : ERR;

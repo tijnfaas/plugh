@@ -25,6 +25,10 @@ tested next to MeshCore Ripple 12.2 and 13.0. What works today:
 
 Not there yet: interpreters for other story formats, such as Glulx.
 
+PLUGH only works next to MeshCore Ripple. Other firmware for the M9, such
+as Wadamesh, lays out the flash memory differently; the installation guide
+checks for that and tells you to stop.
+
 PLUGH comes without stories. A library that is still empty tells you how to
 add them.
 
@@ -35,6 +39,7 @@ add them.
 | Back (bent arrow) | one step back, in every screen of PLUGH |
 | Home (house) | to the library, from every screen and from a story |
 | Menu (speech balloon with lines) | the settings in the library, the menu of the story while playing |
+| Map and Location (pin) | in a story: a page back and a page forward in the text |
 | Chat (speech balloons) | hands over to MeshCore |
 
 ## How the dual boot works

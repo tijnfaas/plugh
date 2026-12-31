@@ -221,8 +221,15 @@
  }
  
  void win_textbuffer_redraw(window_t *win)
-@@ -1360,7 +1413,9 @@
-             val = dwin->scrollline - dwin->height;
+@@ -1357,10 +1410,15 @@
+             val = dwin->scrollline + 1;
+             break;
+         case gcmd_UpPage:
+-            val = dwin->scrollline - dwin->height;
++            /* PLUGH: one line less than a page, as for paging down: the
++                bottom line of the window is partly covered by the
++                "[more]" marker while the text is scrolled back. */
++            val = dwin->scrollline - (dwin->height - 1);
              break;
          case gcmd_DownPage:
 -            val = dwin->scrollline + dwin->height;

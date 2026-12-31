@@ -23,6 +23,9 @@ https://github.com/erkyrath/glkterm, with eight changes. Each is marked with
   marker shows that a key press is needed. GlkTerm itself waits without
   showing anything. The next page repeats the last line, because the marker
   covers the end of it.
+- `gtw_buf.c` (third change): paging back moves one line less than a
+  page, like paging forward. While the text is scrolled back the `[more]`
+  marker covers the end of the bottom line; this shows that line again.
 - `gtwindow.c`: what the player typed gets a look of its own (`A_INPUT`,
   an addition of the M9's curses subset) instead of bold, so that the M9
   screen can show it in its own colour.

@@ -17,10 +17,12 @@ that.
 | **Back** (bent arrow) | One step back. Does nothing inside a story. |
 | **Home** (house) | To the library, from anywhere |
 | **Menu** (speech balloon with lines) | Settings in the library; the story's menu in a story |
+| **Map** | In a story: a page back in the text |
+| **Location** (pin) | In a story: a page forward |
 | **Chat** (speech balloons) | Start MeshCore |
 | **Backspace** | Remove a character; forget a Wi-Fi network |
 
-The Map and Location keys have no function.
+Map and Location only do something inside a story.
 
 ## Switching the M9 on
 
@@ -94,8 +96,10 @@ Type what you want to do and press Enter. Most stories understand `look`,
 - When there is more text than fits, `[more]` appears. Press any key.
 - **Up / Down** bring back commands you typed before, to send them again or
   change them.
-- There is no key to scroll back through text that has left the screen.
-  Typing `look` describes where you are again.
+- **Map** pages back through text that has left the screen, **Location**
+  pages forward again. While you are looking back, `[more]` shows in the
+  corner. You need not page all the way forward: start typing and the
+  story is back where you were.
 - You do not need to save before you switch off: PLUGH remembers where you
   are, also when the battery runs out.
 - `save` and `restore` work as in any interpreter and ask for a name. Use
